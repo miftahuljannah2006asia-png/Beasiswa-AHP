@@ -1,0 +1,2439 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Seleksi Beasiswa AHP</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Alpine.js CDN -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2pdf.js CDN for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+
+<body
+    class="bg-neutral-950 text-neutral-100 min-h-screen font-sans selection:bg-emerald-500/30 selection:text-emerald-300"
+    x-data="ahpApp">
+
+    <!-- Background Decorative Glows -->
+    <div
+        class="absolute top-0 left-1/4 w-[500px] h-[500px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none">
+    </div>
+    <div
+        class="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-emerald-600/5 rounded-full blur-[120px] pointer-events-none">
+    </div>
+
+    <!-- Login Page (If not authenticated) -->
+    <template x-if="!user">
+        <div class="min-h-screen bg-neutral-950 flex flex-col items-center justify-center p-4 relative">
+            <div class="w-full max-w-md z-10 space-y-6">
+                <!-- Header Branding -->
+                <div class="text-center space-y-3">
+                    <div
+                        class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-600 shadow-xl shadow-emerald-950/50 border border-emerald-500/30 text-white mx-auto">
+                        <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <span class="text-xs font-bold text-emerald-400 tracking-widest uppercase block font-mono">
+                            SISTEM PENDUKUNG KEPUTUSAN
+                        </span>
+                        <h1 class="text-2xl font-black text-white tracking-tight">
+                            Seleksi Beasiswa (AHP)
+                        </h1>
+                        <p class="text-xs text-neutral-400 max-w-xs mx-auto">
+                            Sistem Penilaian Akademik & Kriteria Berpasangan Universitas Berbasis Metode Analytical
+                            Hierarchy Process.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Main Login Card -->
+                <div
+                    class="bg-neutral-900/80 border border-neutral-800 rounded-2xl shadow-2xl backdrop-blur-md overflow-hidden">
+                    <!-- Tab Selection -->
+                    <div class="grid grid-cols-2 border-b border-neutral-800 bg-neutral-950/50 p-1">
+                        <button @click="loginTab = 'admin'; loginError = '';"
+                            class="flex items-center justify-center gap-2 py-3 text-xs font-bold rounded-xl transition-all"
+                            :class="loginTab === 'admin' ? 'bg-neutral-800 text-emerald-400 shadow-sm border border-neutral-700/50' : 'text-neutral-500 hover:text-neutral-300'">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                            Panitia (Admin)
+                        </button>
+                        <button @click="loginTab = 'mahasiswa'; loginError = '';"
+                            class="flex items-center justify-center gap-2 py-3 text-xs font-bold rounded-xl transition-all"
+                            :class="loginTab === 'mahasiswa' ? 'bg-neutral-800 text-emerald-400 shadow-sm border border-neutral-700/50' : 'text-neutral-500 hover:text-neutral-300'">
+                            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                            Calon Penerima Beasiswa (Mahasiswa)
+                        </button>
+                    </div>
+
+                    <div class="p-6 space-y-5">
+                        <!-- Error Message -->
+                        <div x-show="loginError"
+                            class="flex items-start gap-2.5 p-3 rounded-lg bg-rose-950/20 border border-rose-900/50 text-rose-400 text-xs leading-relaxed"
+                            style="display: none;">
+                            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-400"></i>
+                            <span x-text="loginError"></span>
+                        </div>
+
+                        <!-- Input Form -->
+                        <form @submit.prevent="login()" class="space-y-4">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-semibold text-neutral-400">
+                                    <span
+                                        x-text="loginTab === 'admin' ? 'Username Admin' : 'Nama Lengkap Mahasiswa'"></span>
+                                </label>
+                                <div class="relative">
+                                    <div
+                                        class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-500">
+                                        <i data-lucide="user" class="w-4 h-4"></i>
+                                    </div>
+                                    <input type="text" x-model="loginUsername"
+                                        :placeholder="loginTab === 'admin' ? 'Contoh: admin' : 'Contoh: Andi Wijaya'"
+                                        class="w-full bg-neutral-950 border border-neutral-800 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium" />
+                                </div>
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="block text-xs font-semibold text-neutral-400"
+                                    x-text="loginTab === 'admin' ? 'Password Admin' : 'NIM Mahasiswa'"></label>
+                                <div class="relative">
+                                    <div
+                                        class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-neutral-500">
+                                        <i data-lucide="lock" class="w-4 h-4" x-show="loginTab === 'admin'"></i>
+                                        <i data-lucide="hash" class="w-4 h-4" x-show="loginTab !== 'admin'"></i>
+                                    </div>
+                                    <input :type="loginTab === 'admin' ? 'password' : 'text'" x-model="loginPassword"
+                                        :placeholder="loginTab === 'admin' ? 'Masukkan password admin...' : 'Masukkan NIM Anda (Contoh: 220101014)...'"
+                                        class="w-full bg-neutral-950 border border-neutral-800 rounded-xl pl-9 pr-4 py-2.5 text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium" />
+                                </div>
+                            </div>
+
+                            <button type="submit"
+                                class="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-all shadow-lg shadow-emerald-950/40">
+                                <span>Masuk Ke Sistem</span>
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </form>
+
+                        <div class="relative flex py-2 items-center">
+                            <div class="flex-grow border-t border-neutral-800"></div>
+                            <span
+                                class="flex-shrink mx-4 text-[10px] text-neutral-600 font-mono uppercase tracking-wider">
+                                Uji Coba & Demo
+                            </span>
+                            <div class="flex-grow border-t border-neutral-800"></div>
+                        </div>
+
+                        <!-- Quick Access Grid -->
+                        <div class="space-y-3">
+                            <div class="flex gap-2">
+                                <button type="button" @click="quickLogin('admin')"
+                                    class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-neutral-800/50 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-lg text-[10.5px] font-bold border border-neutral-800 transition-colors">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
+                                    Admin Quick Login
+                                </button>
+                                <button type="button" @click="quickLogin('mahasiswa')"
+                                    class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-neutral-800/50 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-lg text-[10.5px] font-bold border border-neutral-800 transition-colors">
+                                    <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-500"></i>
+                                    Mhs Umum Login
+                                </button>
+                            </div>
+
+                            <!-- Specific Student Quick Logins -->
+                            <div class="space-y-1.5">
+                                <span
+                                    class="block text-[9.5px] font-bold text-neutral-500 uppercase tracking-wider text-center">
+                                    Uji Coba Akun Mahasiswa Spesifik (Untuk Lihat Status):
+                                </span>
+                                <div
+                                    class="max-h-48 overflow-y-auto pr-1 space-y-1.5 scrollbar-thin scrollbar-thumb-neutral-800 scrollbar-track-transparent">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                        <template x-for="student in students" :key="student.id">
+                                            <button type="button" @click="quickLogin('mahasiswa', student.nim)"
+                                                class="text-left px-2.5 py-1.5 bg-neutral-950 hover:bg-neutral-800/80 rounded-lg text-[10px] border border-neutral-800/60 hover:border-emerald-500/20 transition-all flex items-center justify-between group w-full">
+                                                <div class="truncate max-w-[80%]">
+                                                    <span
+                                                        class="block font-bold text-neutral-300 group-hover:text-emerald-400 transition-colors truncate"
+                                                        x-text="student.nama"></span>
+                                                    <span class="text-[9px] text-neutral-500 font-mono"
+                                                        x-text="'NIM ' + student.nim"></span>
+                                                </div>
+                                                <i data-lucide="sparkles"
+                                                    class="w-3 h-3 text-emerald-600 group-hover:text-emerald-400 opacity-60 group-hover:opacity-100 transition-all"></i>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center text-[10px] text-neutral-600 font-mono">
+                    <span>Kredensial: Admin (admin / admin123) | Mahasiswa (Username: Nama Lengkap / NIM: NIM
+                        Anda)</span>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- Main Content Area (If authenticated) -->
+    <template x-if="user">
+        <div class="min-h-screen flex flex-col">
+            <!-- Header Nav -->
+            <header
+                class="bg-neutral-900/60 backdrop-blur-md border-b border-neutral-800 py-3.5 px-4 md:px-8 sticky top-0 z-40">
+                <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <!-- Title Branding -->
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-emerald-600/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+                            <i data-lucide="graduation-cap" class="w-5.5 h-5.5"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-base font-black text-white tracking-tight flex items-center gap-1.5">
+                                Beasiswa AHP
+                                <span
+                                    class="bg-emerald-950 text-emerald-400 border border-emerald-900 text-[9px] px-1.5 py-0.5 rounded-full font-mono">
+                                    DECISION PORTAL
+                                </span>
+                            </h1>
+                            <p class="text-[10px] text-neutral-500 font-medium">Sistem Seleksi Beasiswa</p>
+                        </div>
+                    </div>
+
+                    <!-- Header Stats & Session Info -->
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <!-- Local Storage Status Indicator -->
+                        <template x-if="user.role === 'admin'">
+                            <button @click="checkStorage()"
+                                class="flex items-center gap-2 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-semibold transition-colors border border-neutral-700"
+                                title="Periksa status penyimpanan data di Local Storage browser">
+                                <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-emerald-500"></i>
+                                <span>Local Storage</span>
+                                <span class="w-2 h-2 rounded-full"
+                                    :class="syncStatus === 'Memeriksa...' ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'"></span>
+                            </button>
+                        </template>
+
+                        <!-- Consistency indicator -->
+                        <div
+                            class="text-xs text-neutral-400 flex items-center gap-2 bg-neutral-900 px-3 py-1.5 rounded-lg border border-neutral-800 font-mono">
+                            <span>CR:</span>
+                            <span class="font-bold" :class="ahp.isConsistent ? 'text-emerald-400' : 'text-rose-400'"
+                                x-text="(ahp.cr * 100).toFixed(2) + '%'"></span>
+                            <span class="text-[10px] px-1 py-0.2 rounded font-bold"
+                                :class="ahp.isConsistent ? 'bg-emerald-950 text-emerald-400' : 'bg-rose-950 text-rose-400'"
+                                x-text="ahp.isConsistent ? 'KONSISTEN' : 'REVISI'"></span>
+                        </div>
+
+                        <!-- User Session Badge -->
+                        <div
+                            class="flex items-center gap-2 bg-neutral-900 pl-3 pr-2 py-1 rounded-lg border border-neutral-800 text-xs">
+                            <div class="flex items-center gap-2">
+                                <template x-if="user.role === 'admin'">
+                                    <i data-lucide="shield" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                </template>
+                                <template x-if="user.role !== 'admin'">
+                                    <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                </template>
+                                <div class="text-left leading-none pr-1">
+                                    <span class="font-bold text-white block max-w-[120px] truncate"
+                                        x-text="user.role === 'admin' ? 'Admin' : (user.nama || 'Mahasiswa')"></span>
+                                    <template x-if="user.nim">
+                                        <span class="text-[9px] text-neutral-500 font-mono block mt-0.5"
+                                            x-text="user.nim"></span>
+                                    </template>
+                                </div>
+                            </div>
+                            <button @click="logout()"
+                                class="p-1.5 text-neutral-400 hover:text-rose-400 hover:bg-rose-950/20 rounded-md transition-colors"
+                                title="Keluar (Logout)">
+                                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Navigation Tabs -->
+            <div class="bg-neutral-900/30 border-b border-neutral-900 px-4 md:px-8">
+                <div
+                    class="max-w-7xl mx-auto flex items-center justify-start overflow-x-auto gap-2 py-3 scrollbar-hide">
+                    <button @click="activeTab = 'dashboard'"
+                        class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all shrink-0"
+                        :class="activeTab === 'dashboard' ? 'bg-emerald-600 text-white shadow-md' : 'text-neutral-400 hover:bg-neutral-900 hover:text-white'">
+                        <i data-lucide="trophy" class="w-3.5 h-3.5"></i> Ringkasan Hasil
+                    </button>
+
+                    <template x-if="user.role === 'admin'">
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button @click="activeTab = 'students'"
+                                class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all"
+                                :class="activeTab === 'students' ? 'bg-emerald-600 text-white shadow-md' : 'text-neutral-400 hover:bg-neutral-900 hover:text-white'">
+                                <i data-lucide="users" class="w-3.5 h-3.5"></i> Data Mahasiswa
+                            </button>
+
+                            <button @click="activeTab = 'comparisons'"
+                                class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all"
+                                :class="activeTab === 'comparisons' ? 'bg-emerald-600 text-white shadow-md' : 'text-neutral-400 hover:bg-neutral-900 hover:text-white'">
+                                <i data-lucide="scale" class="w-3.5 h-3.5"></i> Bobot Kriteria
+                            </button>
+
+                            <button @click="activeTab = 'calculations'"
+                                class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all"
+                                :class="activeTab === 'calculations' ? 'bg-emerald-600 text-white shadow-md' : 'text-neutral-400 hover:bg-neutral-900 hover:text-white'">
+                                <i data-lucide="sigma" class="w-3.5 h-3.5"></i> Langkah Perhitungan
+                            </button>
+                        </div>
+                    </template>
+
+                    <button @click="activeTab = 'theory'"
+                        class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all shrink-0"
+                        :class="activeTab === 'theory' ? 'bg-emerald-600 text-white shadow-md' : 'text-neutral-400 hover:bg-neutral-900 hover:text-white'">
+                        <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Teori AHP
+                    </button>
+
+                    <template x-if="user.role === 'admin'">
+                        <button @click="activeTab = 'storage'"
+                            class="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all ml-auto shrink-0"
+                            :class="activeTab === 'storage' ? 'bg-emerald-600 text-white shadow-md' : 'text-neutral-400 hover:bg-neutral-900 hover:text-white border border-neutral-800'">
+                            <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> Penyimpanan Data
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Dynamic Content Area -->
+            <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-8 space-y-6">
+
+                <!-- 1. DASHBOARD TAB -->
+                <div x-show="activeTab === 'dashboard'" class="space-y-6" x-transition>
+
+                    <!-- Student Personalized Status Card -->
+                    <template x-if="user.role === 'mahasiswa' && user.studentId">
+                        <div class="p-5 rounded-2xl border" :class="isStudentAccepted(user.studentId)
+                                ? 'bg-emerald-950/20 border-emerald-500/30 shadow-[0_0_20px_-5px_rgba(16,185,129,0.1)]' 
+                                : 'bg-amber-950/10 border-amber-500/20 shadow-[0_0_20px_-5px_rgba(245,158,11,0.05)]'">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        <i data-lucide="award" class="w-5 h-5"
+                                            :class="isStudentAccepted(user.studentId) ? 'text-emerald-400' : 'text-amber-400'"></i>
+                                        <h2 class="text-sm font-extrabold text-white tracking-tight uppercase"
+                                            x-text="isStudentAccepted(user.studentId) ? 'PENGUMUMAN: STATUS DITERIMA' : 'PENGUMUMAN: STATUS CADANGAN'">
+                                        </h2>
+                                    </div>
+                                    <p class="text-xs text-neutral-300 leading-relaxed">
+                                        Yth. <span class="font-bold text-white" x-text="user.nama"></span> (NIM <span
+                                            x-text="user.nim"></span>), berdasarkan perhitungan bobot kriteria
+                                        berpasangan metode AHP, Anda saat ini menempati peringkat <span
+                                            class="font-mono font-bold text-emerald-400"
+                                            x-text="'#' + getStudentRank(user.studentId)"></span> dari <span
+                                            class="font-bold text-white" x-text="students.length"></span> calon penerima
+                                        beasiswa dengan
+                                        total skor <span class="font-mono font-bold text-emerald-400"
+                                            x-text="getStudentScore(user.studentId)"></span>.
+                                    </p>
+                                </div>
+                                <div class="shrink-0 flex items-center">
+                                    <template x-if="isStudentAccepted(user.studentId)">
+                                        <div
+                                            class="bg-emerald-900/60 text-emerald-400 border border-emerald-500/30 text-xs px-4 py-2 rounded-xl font-black uppercase tracking-wider text-center">
+                                            Lolos Kuota Beasiswa
+                                        </div>
+                                    </template>
+                                    <template x-if="!isStudentAccepted(user.studentId)">
+                                        <div
+                                            class="bg-amber-950/60 text-amber-400 border border-amber-500/30 text-xs px-4 py-2 rounded-xl font-black uppercase tracking-wider text-center">
+                                            Status Cadangan
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Top Summary Stats Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-4">
+                            <div
+                                class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-xl flex items-center justify-center shrink-0">
+                                <i data-lucide="users" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <span
+                                    class="text-[10px] text-neutral-400 block font-bold uppercase tracking-wider">Total
+                                    Calon </span>
+                                <span class="text-2xl font-black text-white leading-tight font-mono"
+                                    x-text="students.length"></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-4">
+                            <div
+                                class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-xl flex items-center justify-center shrink-0">
+                                <i data-lucide="scale" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <span
+                                    class="text-[10px] text-neutral-400 block font-bold uppercase tracking-wider">Kriteria
+                                    Penilaian</span>
+                                <span class="text-2xl font-black text-white leading-tight font-mono"
+                                    x-text="criteria.length"></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-4">
+                            <div
+                                class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-xl flex items-center justify-center shrink-0">
+                                <i data-lucide="award" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <span
+                                    class="text-[10px] text-neutral-400 block font-bold uppercase tracking-wider">Kuota
+                                    Beasiswa</span>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <input type="range" min="1" :max="students.length || 5" x-model="quota"
+                                        @input="saveQuota()" :disabled="user.role === 'mahasiswa'"
+                                        class="w-20 accent-emerald-500 h-1 bg-neutral-800 rounded"
+                                        :class="user.role === 'mahasiswa' ? 'opacity-50 cursor-not-allowed' : ''" />
+                                    <span class="text-lg font-black text-white font-mono leading-none"
+                                        x-text="quota"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                                :class="ahp.isConsistent ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'">
+                                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-neutral-400 block font-bold uppercase tracking-wider">AHP
+                                    Consistency</span>
+                                <span class="text-lg font-black block leading-tight uppercase font-mono"
+                                    :class="ahp.isConsistent ? 'text-emerald-400' : 'text-rose-400'"
+                                    x-text="ahp.isConsistent ? 'Konsisten' : 'Revisi'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Split layout for Results & Criteria weights -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Rankings Table (Left Column) -->
+                        <div class="lg:col-span-8 bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                            <div class="flex items-center justify-between border-b border-neutral-800 pb-3">
+                                <div>
+                                    <h3 class="font-bold text-white text-sm">Hasil Seleksi & Pemeringkatan Calon
+                                        Beasiswa</h3>
+                                    <p class="text-[11px] text-neutral-500">Urutan perolehan skor komposit berdasarkan
+                                        kriteria dan bobot AHP</p>
+                                </div>
+                                <span
+                                    class="bg-neutral-950 px-2.5 py-1 text-[10px] font-mono text-emerald-400 font-bold rounded-lg border border-neutral-800">
+                                    METODE AHP
+                                </span>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr
+                                            class="text-neutral-400 border-b border-neutral-800 font-bold uppercase text-[9px] tracking-wider">
+                                            <th class="py-3 px-2 text-center w-12">No</th>
+                                            <th class="py-3 px-3">Nama Lengkap & NIM</th>
+                                            <th class="py-3 px-3 hidden sm:table-cell">Prodi</th>
+                                            <th class="py-3 px-3 text-center">Skor AHP</th>
+                                            <th class="py-3 px-3 text-center">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-neutral-800">
+                                        <template x-for="(std, idx) in rankedStudents" :key="std.id">
+                                            <tr class="hover:bg-neutral-950/30 transition-colors"
+                                                :class="idx < quota ? 'bg-emerald-950/5' : ''">
+                                                <td class="py-3 px-2 text-center">
+                                                    <span class="font-mono font-bold text-xs"
+                                                        :class="idx < quota ? 'text-emerald-400' : 'text-neutral-500'"
+                                                        x-text="'#' + (idx + 1)"></span>
+                                                </td>
+                                                <td class="py-3 px-3">
+                                                    <div class="font-bold text-white flex items-center gap-1.5">
+                                                        <span x-text="std.nama"></span>
+                                                        <template x-if="user.studentId === std.id">
+                                                            <span
+                                                                class="bg-emerald-950 text-emerald-400 text-[8px] font-bold font-mono px-1.5 py-0.2 rounded border border-emerald-900 uppercase">
+                                                                Anda
+                                                            </span>
+                                                        </template>
+                                                    </div>
+                                                    <div class="text-[10px] text-neutral-500 font-mono"
+                                                        x-text="std.nim"></div>
+                                                </td>
+                                                <td class="py-3 px-3 text-neutral-400 hidden sm:table-cell"
+                                                    x-text="std.jurusan"></td>
+                                                <td class="py-3 px-3 text-center">
+                                                    <span class="font-mono font-black text-emerald-400 text-xs"
+                                                        x-text="std.totalScore.toFixed(4)"></span>
+                                                </td>
+                                                <td class="py-3 px-3 text-center">
+                                                    <template x-if="idx < quota">
+                                                        <span
+                                                            class="bg-emerald-950 text-emerald-400 border border-emerald-900/60 text-[9px] font-bold px-2 py-0.8 rounded-full uppercase tracking-wider">
+                                                            Lolos
+                                                        </span>
+                                                    </template>
+                                                    <template x-if="idx >= quota">
+                                                        <span
+                                                            class="bg-neutral-950 text-neutral-500 border border-neutral-800 text-[9px] font-bold px-2 py-0.8 rounded-full uppercase tracking-wider">
+                                                            Cadangan
+                                                        </span>
+                                                    </template>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Side Panel Weights & Summary (Right Column) -->
+                        <div class="lg:col-span-4 space-y-6">
+                            <!-- Visual Criteria Priority Card -->
+                            <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                                <div>
+                                    <h3 class="font-bold text-white text-sm">Bobot Prioritas Kriteria</h3>
+                                    <p class="text-[11px] text-neutral-500">Kontribusi persentase keputusan dari matriks
+                                        berpasangan</p>
+                                </div>
+                                <div class="space-y-4 pt-1">
+                                    <template x-for="(crit, idx) in criteria" :key="crit.id">
+                                        <div class="space-y-1.5">
+                                            <div class="flex justify-between items-center text-xs">
+                                                <span class="font-bold text-white"
+                                                    x-text="crit.nama + ' (' + crit.kode + ')'"></span>
+                                                <span class="font-mono text-emerald-400 font-bold"
+                                                    x-text="((ahp.weights[idx] || 0) * 100).toFixed(1) + '%'"></span>
+                                            </div>
+                                            <div
+                                                class="w-full bg-neutral-950 h-2 rounded-full overflow-hidden border border-neutral-800">
+                                                <div class="bg-emerald-500 h-full rounded-full"
+                                                    :style="'width: ' + ((ahp.weights[idx] || 0) * 100) + '%'"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Local Storage Status Panel (For Admin Dashboard visualizer) -->
+                            <template x-if="user.role === 'admin'">
+                                <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-3.5">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <h3 class="font-bold text-white text-sm">Penyimpanan Data Browser</h3>
+                                            <p class="text-[11px] text-neutral-500">Data disimpan di Local Storage
+                                                perangkat ini</p>
+                                        </div>
+                                        <i data-lucide="hard-drive" class="w-4 h-4 animate-pulse-slow text-emerald-400"></i>
+                                    </div>
+
+                                    <div
+                                        class="bg-neutral-950 p-3 rounded-lg border border-neutral-800 space-y-1.5 font-mono text-[10.5px]">
+                                        <div class="flex justify-between">
+                                            <span class="text-neutral-500">STATUS:</span>
+                                            <span class="font-bold text-emerald-400">AKTIF (BROWSER)</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-neutral-500">ENGINE:</span>
+                                            <span class="text-neutral-300 font-bold">Web localStorage</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-neutral-500">MAHASISWA:</span>
+                                            <span class="text-emerald-400 font-semibold"
+                                                x-text="storageInfo.studentsCount + ' data'"></span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-neutral-500">UKURAN DATA:</span>
+                                            <span class="text-emerald-400 font-semibold"
+                                                x-text="storageInfo.sizeKB + ' KB'"></span>
+                                        </div>
+                                        <div class="flex justify-between border-t border-neutral-850 pt-1.5">
+                                            <span class="text-neutral-500">SYNC_STATUS:</span>
+                                            <span x-text="syncStatus"
+                                                :class="syncStatus === 'Memeriksa...' ? 'text-amber-400 animate-pulse' : 'text-emerald-400 font-bold'"></span>
+                                        </div>
+                                    </div>
+
+                                    <button @click="checkStorage()"
+                                        class="w-full flex items-center justify-center gap-2 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 hover:text-white rounded-lg text-xs font-bold transition-all">
+                                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                        <span>Perbarui Status Penyimpanan</span>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. DATA MAHASISWA TAB (Admin-Only) -->
+                <div x-show="activeTab === 'students'" class="space-y-6" x-transition>
+                    <div
+                        class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-neutral-900 border border-neutral-800 rounded-xl p-5">
+                        <div>
+                            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="users" class="text-emerald-500 w-5 h-5"></i>
+                                Kelola Data Pelamar Mahasiswa
+                            </h2>
+                            <p class="text-xs text-neutral-400 mt-1">
+                                Tambah, edit, dan hapus data pelamar beasiswa untuk dievaluasi secara otomatis oleh
+                                mesin AHP.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <button @click="exportAllStudentsToPDF()"
+                                class="flex items-center justify-center gap-2 px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-lg text-xs font-bold transition-colors border border-neutral-700/50 cursor-pointer">
+                                <i data-lucide="file-down" class="w-3.5 h-3.5 text-emerald-400"></i> Ekspor Semua (PDF)
+                            </button>
+                            <button @click="isAddStudentModalOpen = true; resetStudentForm();"
+                                class="flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-colors shadow-lg shadow-emerald-950/40">
+                                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Mahasiswa
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Students Table Card -->
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr
+                                        class="bg-neutral-950 text-neutral-400 border-b border-neutral-800 font-bold uppercase text-[9px] tracking-wider">
+                                        <th class="py-3 px-4">Informasi Mahasiswa</th>
+                                        <th class="py-3 px-3 text-center">IPK (C1)</th>
+                                        <th class="py-3 px-3 text-center">Penghasilan (C2)</th>
+                                        <th class="py-3 px-3 text-center">Tanggungan (C3)</th>
+                                        <th class="py-3 px-3 text-center">Prestasi (C4)</th>
+                                        <th class="py-3 px-4 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-800">
+                                    <template x-for="std in students" :key="std.id">
+                                        <tr class="hover:bg-neutral-950/20 transition-colors">
+                                            <td class="py-3.5 px-4">
+                                                <div class="font-bold text-white text-sm" x-text="std.nama"></div>
+                                                <div class="text-[10px] text-neutral-500 font-mono"
+                                                    x-text="std.nim + ' | ' + std.jurusan"></div>
+                                            </td>
+                                            <td class="py-3.5 px-3 text-center">
+                                                <span class="font-mono text-white block"
+                                                    x-text="std.ipk.toFixed(2)"></span>
+                                                <span class="text-[9px] text-emerald-400 font-mono"
+                                                    x-text="'Skala ' + mapIpkToScale(std.ipk)"></span>
+                                            </td>
+                                            <td class="py-3.5 px-3 text-center">
+                                                <span class="text-white block"
+                                                    x-text="formatRupiah(std.penghasilan)"></span>
+                                                <span class="text-[9px] text-emerald-400 font-mono"
+                                                    x-text="'Skala ' + mapPenghasilanToScale(std.penghasilan)"></span>
+                                            </td>
+                                            <td class="py-3.5 px-3 text-center">
+                                                <span class="text-white block font-mono"
+                                                    x-text="std.tanggungan + ' Anak'"></span>
+                                                <span class="text-[9px] text-emerald-400 font-mono"
+                                                    x-text="'Skala ' + mapTanggunganToScale(std.tanggungan)"></span>
+                                            </td>
+                                            <td class="py-3.5 px-3 text-center">
+                                                <span class="text-white block truncate max-w-[120px]"
+                                                    :title="getPrestasiName(std.prestasi)"
+                                                    x-text="getPrestasiName(std.prestasi)"></span>
+                                                <span class="text-[9px] text-emerald-400 font-mono"
+                                                    x-text="'Skala ' + mapPrestasiToScale(std.prestasi)"></span>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-center">
+                                                <div class="flex items-center justify-center gap-1.5">
+                                                    <button @click="openEditStudent(std)"
+                                                        class="p-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white rounded transition-colors"
+                                                        title="Edit Data">
+                                                        <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                    <button @click="exportStudentToPDF(std)"
+                                                        class="p-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-emerald-400 rounded transition-colors border border-neutral-750 hover:border-emerald-900/30"
+                                                        title="Ekspor PDF">
+                                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                    <button @click="deleteStudent(std.id)"
+                                                        class="p-1.5 bg-neutral-850 hover:bg-rose-950/40 text-neutral-400 hover:text-rose-400 rounded transition-colors border border-neutral-800 hover:border-rose-900/30"
+                                                        title="Hapus Data">
+                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. BOBOT KRITERIA TAB (Admin-Only) -->
+                <div x-show="activeTab === 'comparisons'" class="space-y-6" x-transition>
+                    <div
+                        class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-neutral-900 border border-neutral-800 rounded-xl p-5">
+                        <div>
+                            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="scale" class="text-emerald-500 w-5 h-5"></i>
+                                Perbandingan Berpasangan Kriteria (AHP Matrix)
+                            </h2>
+                            <p class="text-xs text-neutral-400 mt-1">
+                                Gunakan slider untuk menyesuaikan perbandingan tingkat kepentingan antar kriteria. Nilai
+                                bobot prioritas dan nilai konsistensi (CR) akan otomatis ter-update di bawah.
+                            </p>
+                        </div>
+                        <button @click="resetComparisons()"
+                            class="flex items-center justify-center gap-2 px-3.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg text-xs font-semibold transition-colors border border-neutral-700 shrink-0">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reset Default
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        <!-- Sliders Panel -->
+                        <div class="lg:col-span-7 space-y-5">
+                            <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">
+                                    Sesuaikan Hubungan Kriteria
+                                </h3>
+
+                                <div class="space-y-5">
+                                    <template x-for="comp in comparisons" :key="comp.id">
+                                        <div class="p-4 bg-neutral-950 rounded-xl border border-neutral-800 space-y-3">
+                                            <!-- Headers -->
+                                            <div class="flex justify-between items-center text-xs">
+                                                <div class="flex items-center gap-1.5 font-bold text-white">
+                                                    <span
+                                                        class="bg-emerald-950 text-emerald-400 px-1.5 py-0.5 rounded font-mono text-[10px]"
+                                                        x-text="getCriteriaKode(comp.kriteria_a_id)"></span>
+                                                    <span x-text="getCriteriaNama(comp.kriteria_a_id)"></span>
+                                                </div>
+                                                <span
+                                                    class="text-[10px] text-neutral-500 font-medium font-mono">VS</span>
+                                                <div class="flex items-center gap-1.5 font-bold text-white justify-end">
+                                                    <span x-text="getCriteriaNama(comp.kriteria_b_id)"></span>
+                                                    <span
+                                                        class="bg-emerald-950 text-emerald-400 px-1.5 py-0.5 rounded font-mono text-[10px]"
+                                                        x-text="getCriteriaKode(comp.kriteria_b_id)"></span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Range Slider -->
+                                            <div class="relative pt-1">
+                                                <div
+                                                    class="flex justify-between text-[10px] text-neutral-500 font-mono px-1 mb-1">
+                                                    <span
+                                                        x-text="getCriteriaKode(comp.kriteria_a_id) + ' Lebih Penting'"></span>
+                                                    <span>Sama Penting</span>
+                                                    <span
+                                                        x-text="getCriteriaKode(comp.kriteria_b_id) + ' Lebih Penting'"></span>
+                                                </div>
+                                                <input type="range" min="-9" max="9" step="1"
+                                                    :value="compToSliderValue(comp.nilai)"
+                                                    @input="updateComparisonValue(comp.id, $event.target.value)"
+                                                    class="w-full h-1.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer accent-emerald-500" />
+                                                <div
+                                                    class="flex justify-between text-[10px] text-neutral-500 font-mono px-1 mt-1">
+                                                    <span>9 &bull; 7 &bull; 5 &bull; 3</span>
+                                                    <span class="text-emerald-500 font-bold">1</span>
+                                                    <span>3 &bull; 5 &bull; 7 &bull; 9</span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Verbal explanation -->
+                                            <div
+                                                class="text-[11px] text-center bg-neutral-900/60 py-2 px-3 rounded border border-neutral-800 text-neutral-400 leading-normal">
+                                                <span
+                                                    x-html="getScaleExplanation(comp.nilai, getCriteriaNama(comp.kriteria_a_id), getCriteriaNama(comp.kriteria_b_id))"></span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Side Results & Consistency Panel -->
+                        <div class="lg:col-span-5 space-y-6">
+                            <!-- Consistency Card -->
+                            <div class="p-5 rounded-xl border flex gap-4"
+                                :class="ahp.isConsistent ? 'bg-emerald-950/20 border-emerald-900/60 text-emerald-300' : 'bg-amber-950/25 border-amber-900/50 text-amber-300'">
+                                <div class="shrink-0 mt-0.5">
+                                    <template x-if="ahp.isConsistent">
+                                        <i data-lucide="check-circle-2" class="text-emerald-500 w-6 h-6"></i>
+                                    </template>
+                                    <template x-if="!ahp.isConsistent">
+                                        <i data-lucide="alert-triangle" class="text-amber-500 w-6 h-6"></i>
+                                    </template>
+                                </div>
+                                <div class="space-y-1">
+                                    <h4 class="font-bold text-sm text-white"
+                                        x-text="'Status Konsistensi: ' + (ahp.isConsistent ? 'KONSISTEN (Valid)' : 'TIDAK KONSISTEN (Revisi)')">
+                                    </h4>
+                                    <div class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs text-neutral-400">
+                                        <span>Rasio Konsistensi (CR):</span>
+                                        <span class="font-bold"
+                                            :class="ahp.isConsistent ? 'text-emerald-400' : 'text-amber-400'"
+                                            x-text="(ahp.cr * 100).toFixed(2) + '%'"></span>
+                                        <span>Indeks Konsistensi (CI):</span>
+                                        <span x-text="ahp.ci.toFixed(4)"></span>
+                                        <span>Nilai Max Eigen (λ_max):</span>
+                                        <span x-text="ahp.lambdaMax.toFixed(4)"></span>
+                                    </div>
+                                    <p class="text-[11px] text-neutral-400 mt-2 leading-normal"
+                                        x-text="ahp.isConsistent ? 'Matriks perbandingan berpasangan Anda memenuhi kriteria konsistensi ilmiah Saaty (CR < 10%).' : 'Rasio konsistensi melebihi batas toleransi 10%. Silakan atur kembali slider di sebelah kiri agar perbandingan lebih logis.'">
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Eigenvector Output weights -->
+                            <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">
+                                    Bobot Hasil Perhitungan AHP
+                                </h3>
+                                <p class="text-xs text-neutral-400">
+                                    Berikut adalah bobot prioritas kriteria penyeleksian beasiswa yang dihasilkan secara
+                                    dinamis:
+                                </p>
+                                <div class="space-y-3">
+                                    <template x-for="(crit, idx) in criteria" :key="crit.id">
+                                        <div class="space-y-1">
+                                            <div class="flex justify-between text-xs">
+                                                <span class="font-bold text-white"
+                                                    x-text="crit.nama + ' (' + crit.kode + ')'"></span>
+                                                <span class="font-mono text-emerald-400 font-bold"
+                                                    x-text="((ahp.weights[idx] || 0) * 100).toFixed(2) + '%'"></span>
+                                            </div>
+                                            <div
+                                                class="w-full bg-neutral-950 h-2 rounded overflow-hidden border border-neutral-800">
+                                                <div class="bg-emerald-500 h-full rounded"
+                                                    :style="'width: ' + ((ahp.weights[idx] || 0) * 100) + '%'"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. LANGKAH PERHITUNGAN TAB (Admin-Only) -->
+                <div x-show="activeTab === 'calculations'" class="space-y-8" x-transition>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5">
+                        <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-2">
+                            <i data-lucide="sigma" class="text-emerald-500 w-5 h-5"></i>
+                            Traceabilitas Matematika Perhitungan AHP
+                        </h2>
+                        <p class="text-xs text-neutral-400">
+                            Halaman ini menjabarkan seluruh proses perhitungan matriks secara transparan dan detail,
+                            mulai dari pembentukan matriks perbandingan, normalisasi, penghitungan bobot kriteria, uji
+                            konsistensi (CR), hingga penggabungan skor akhir mahasiswa.
+                        </p>
+                    </div>
+
+                    <!-- Step 1: Pairwise comparison and column sums -->
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                        <div class="flex items-center gap-2 border-b border-neutral-800 pb-3">
+                            <span
+                                class="bg-emerald-950 text-emerald-400 font-bold px-2 py-0.5 rounded font-mono text-xs">Langkah
+                                1</span>
+                            <h3 class="font-semibold text-white text-sm">Matriks Perbandingan Berpasangan Berdasarkan
+                                Skala Saaty</h3>
+                        </div>
+                        <p class="text-xs text-neutral-400">
+                            Matriks dibentuk dari slider perbandingan. Nilai reciprocal (kebalikan) otomatis disematkan
+                            pada baris lawan.
+                        </p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border border-neutral-800">
+                                <thead>
+                                    <tr class="bg-neutral-950 border-b border-neutral-800 text-neutral-400">
+                                        <th class="p-3 border-r border-neutral-800 text-white font-sans text-xs">
+                                            Kriteria (A \ B)</th>
+                                        <template x-for="c in criteria" :key="c.id">
+                                            <th class="p-3 text-center border-r border-neutral-800 font-bold font-sans"
+                                                x-text="c.nama + ' (' + c.kode + ')'"></th>
+                                        </template>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-800">
+                                    <template x-for="(critRow, rIdx) in criteria" :key="critRow.id">
+                                        <tr class="hover:bg-neutral-950/20">
+                                            <td class="p-3 font-semibold text-white border-r border-neutral-800 font-sans bg-neutral-950/20"
+                                                x-text="critRow.nama + ' (' + critRow.kode + ')'"></td>
+                                            <template x-for="(critCol, cIdx) in criteria" :key="critCol.id">
+                                                <td class="p-3 text-center border-r border-neutral-800"
+                                                    x-text="ahp.matrix[rIdx][cIdx] >= 1 ? ahp.matrix[rIdx][cIdx].toFixed(1) : '1/' + (1/ahp.matrix[rIdx][cIdx]).toFixed(0)">
+                                                </td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                    <!-- Column sum row -->
+                                    <tr
+                                        class="bg-emerald-950/10 border-t-2 border-neutral-700 font-bold text-emerald-400">
+                                        <td class="p-3 border-r border-neutral-800 font-sans">Jumlah Kolom (&Sigma;
+                                            Kolom)</td>
+                                        <template x-for="sum in ahp.colSums">
+                                            <td class="p-3 text-center border-r border-neutral-800 font-mono"
+                                                x-text="sum.toFixed(4)"></td>
+                                        </template>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Normalized Matrix and Eigenvectors -->
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                        <div class="flex items-center gap-2 border-b border-neutral-800 pb-3">
+                            <span
+                                class="bg-emerald-950 text-emerald-400 font-bold px-2 py-0.5 rounded font-mono text-xs">Langkah
+                                2</span>
+                            <h3 class="font-semibold text-white text-sm">Normalisasi Matriks & Perhitungan Bobot
+                                Prioritas (Eigenvector)</h3>
+                        </div>
+                        <p class="text-xs text-neutral-400 leading-relaxed">
+                            Setiap elemen matriks dibagi dengan Jumlah Kolom-nya masing-masing. Bobot Prioritas dihitung
+                            dengan mencari **rata-rata baris** dari matriks yang telah dinormalisasi.
+                        </p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border border-neutral-800">
+                                <thead>
+                                    <tr class="bg-neutral-950 border-b border-neutral-800 text-neutral-400">
+                                        <th class="p-3 border-r border-neutral-800 text-white font-sans text-xs">
+                                            Kriteria (A \ B)</th>
+                                        <template x-for="c in criteria" :key="c.id">
+                                            <th class="p-3 text-center border-r border-neutral-800" x-text="c.kode">
+                                            </th>
+                                        </template>
+                                        <th
+                                            class="p-3 text-center text-emerald-400 border-r border-neutral-800 font-sans text-xs font-bold">
+                                            Rata-Rata Baris (Bobot AHP)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-800">
+                                    <template x-for="(critRow, rIdx) in criteria" :key="critRow.id">
+                                        <tr class="hover:bg-neutral-950/20">
+                                            <td class="p-3 font-semibold text-white border-r border-neutral-800 font-sans bg-neutral-950/20"
+                                                x-text="critRow.nama + ' (' + critRow.kode + ')'"></td>
+                                            <template x-for="(critCol, cIdx) in criteria" :key="critCol.id">
+                                                <td class="p-3 text-center border-r border-neutral-800"
+                                                    x-text="ahp.normalizedMatrix[rIdx][cIdx].toFixed(4)"></td>
+                                            </template>
+                                            <td class="p-3 text-center border-r border-neutral-800 font-bold text-emerald-400 bg-emerald-950/10"
+                                                x-text="ahp.weights[rIdx].toFixed(4) + ' (' + (ahp.weights[rIdx] * 100).toFixed(2) + '%)'">
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Consistency ratio math -->
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                        <div class="flex items-center gap-2 border-b border-neutral-800 pb-3">
+                            <span
+                                class="bg-emerald-950 text-emerald-400 font-bold px-2 py-0.5 rounded font-mono text-xs">Langkah
+                                3</span>
+                            <h3 class="font-semibold text-white text-sm">Perhitungan Uji Konsistensi Matematika</h3>
+                        </div>
+                        <p class="text-xs text-neutral-400 leading-relaxed">
+                            Mengalikan matriks awal dengan bobot kriteria untuk mendapatkan Weighted Sum Vector (WSV),
+                            kemudian dibagi dengan bobot kriteria untuk menghasilkan Consistency Vector (CV).
+                        </p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border border-neutral-800">
+                                <thead>
+                                    <tr class="bg-neutral-950 border-b border-neutral-800 text-neutral-400">
+                                        <th class="p-3 border-r border-neutral-800 text-white font-sans text-xs">
+                                            Kriteria</th>
+                                        <th class="p-3 text-center border-r border-neutral-800">Weighted Sum Vector
+                                            (WSV)</th>
+                                        <th class="p-3 text-center border-r border-neutral-800">Bobot Kriteria (W)</th>
+                                        <th
+                                            class="p-3 text-center text-emerald-400 border-r border-neutral-800 font-sans text-xs font-bold">
+                                            Consistency Vector (CV = WSV / W)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-800">
+                                    <template x-for="(crit, idx) in criteria" :key="crit.id">
+                                        <tr class="hover:bg-neutral-950/20">
+                                            <td class="p-3 font-semibold text-white border-r border-neutral-800 font-sans bg-neutral-950/20"
+                                                x-text="crit.nama + ' (' + crit.kode + ')'"></td>
+                                            <td class="p-3 text-center border-r border-neutral-800"
+                                                x-text="ahp.wsv[idx].toFixed(4)"></td>
+                                            <td class="p-3 text-center border-r border-neutral-800"
+                                                x-text="ahp.weights[idx].toFixed(4)"></td>
+                                            <td class="p-3 text-center border-r border-neutral-800 font-bold text-emerald-400 bg-emerald-950/10"
+                                                x-text="ahp.cv[idx].toFixed(4)"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                            <div class="p-3.5 bg-neutral-950 rounded-lg border border-neutral-800">
+                                <span class="text-[10px] text-neutral-500 block uppercase font-bold">1. Lambda Max
+                                    (&lambda;_max)</span>
+                                <span class="text-sm font-semibold text-white font-mono mt-0.5 block"
+                                    x-text="ahp.lambdaMax.toFixed(4)"></span>
+                                <span class="text-[10px] text-neutral-400 mt-1 block">Rata-rata dari nilai Consistency
+                                    Vector (CV).</span>
+                            </div>
+
+                            <div class="p-3.5 bg-neutral-950 rounded-lg border border-neutral-800">
+                                <span class="text-[10px] text-neutral-500 block uppercase font-bold">2. Consistency
+                                    Index (CI)</span>
+                                <span class="text-sm font-semibold text-white font-mono mt-0.5 block"
+                                    x-text="ahp.ci.toFixed(4)"></span>
+                                <span class="text-[10px] text-neutral-400 mt-1 block"
+                                    x-text="'CI = (' + ahp.lambdaMax.toFixed(2) + ' - 4) / 3 = ' + ahp.ci.toFixed(4)"></span>
+                            </div>
+
+                            <div class="p-3.5 bg-neutral-950 rounded-lg border border-neutral-800">
+                                <span class="text-[10px] text-neutral-500 block uppercase font-bold">3. Consistency
+                                    Ratio (CR)</span>
+                                <span class="text-sm font-semibold font-mono mt-0.5 block animate-pulse-slow"
+                                    :class="ahp.isConsistent ? 'text-emerald-400' : 'text-amber-400'"
+                                    x-text="(ahp.cr * 100).toFixed(2) + '%'"></span>
+                                <span class="text-[10px] text-neutral-400 mt-1 block"
+                                    x-text="'CR = CI / RI = ' + ahp.ci.toFixed(4) + ' / 0.90 = ' + (ahp.cr).toFixed(4)"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Alternatives Score Synthesis -->
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                        <div class="flex items-center gap-2 border-b border-neutral-800 pb-3">
+                            <span
+                                class="bg-emerald-950 text-emerald-400 font-bold px-2 py-0.5 rounded font-mono text-xs">Langkah
+                                4</span>
+                            <h3 class="font-semibold text-white text-sm">Sintesis Skor Akhir & Pemeringkatan (Ranking)
+                                Mahasiswa</h3>
+                        </div>
+                        <p class="text-xs text-neutral-400 leading-relaxed">
+                            Skor Akhir dihitung dengan mengalikan nilai skala standar (1-5) dari masing-masing kriteria
+                            mahasiswa dengan bobot kriteria AHP yang diperoleh.
+                            <br />
+                            <code
+                                class="text-neutral-300 font-mono text-[10px] bg-neutral-950 px-2 py-1 rounded inline-block mt-1">
+                                Skor Akhir = &Sigma; (Skala Kriteria_i * Bobot Kriteria_i)
+                            </code>
+                        </p>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-mono border border-neutral-800">
+                                <thead>
+                                    <tr class="bg-neutral-950 border-b border-neutral-800 text-neutral-400">
+                                        <th class="p-3 border-r border-neutral-800 text-white font-sans text-xs">Nama
+                                            Mahasiswa</th>
+                                        <template x-for="(c, idx) in criteria" :key="c.id">
+                                            <th class="p-3 text-center border-r border-neutral-800 text-neutral-300">
+                                                <span class="block font-sans text-xs text-white" x-text="c.nama"></span>
+                                                <span class="text-[10px] font-mono text-emerald-400 font-bold"
+                                                    x-text="'(W: ' + ((ahp.weights[idx] || 0) * 100).toFixed(1) + '%)'"></span>
+                                            </th>
+                                        </template>
+                                        <th
+                                            class="p-3 text-center text-emerald-400 border-r border-neutral-800 font-sans text-xs font-bold">
+                                            Skor Komposit Akhir</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-800">
+                                    <template x-for="item in rankedStudents" :key="item.id">
+                                        <tr class="hover:bg-neutral-950/20">
+                                            <td
+                                                class="p-3 font-semibold text-white border-r border-neutral-800 font-sans bg-neutral-950/20">
+                                                <div x-text="item.nama"></div>
+                                                <div class="text-[10px] text-neutral-500 font-normal" x-text="item.nim">
+                                                </div>
+                                            </td>
+                                            <!-- IPK (C1) -->
+                                            <td class="p-3 text-center border-r border-neutral-800">
+                                                <div class="font-bold text-white"
+                                                    x-text="'Skala ' + mapIpkToScale(item.ipk)"></div>
+                                                <div class="text-[10px] text-neutral-500 font-normal mt-0.5"
+                                                    x-text="'W: ' + (mapIpkToScale(item.ipk) * (ahp.weights[0] || 0)).toFixed(3)">
+                                                </div>
+                                            </td>
+                                            <!-- Penghasilan (C2) -->
+                                            <td class="p-3 text-center border-r border-neutral-800">
+                                                <div class="font-bold text-white"
+                                                    x-text="'Skala ' + mapPenghasilanToScale(item.penghasilan)"></div>
+                                                <div class="text-[10px] text-neutral-500 font-normal mt-0.5"
+                                                    x-text="'W: ' + (mapPenghasilanToScale(item.penghasilan) * (ahp.weights[1] || 0)).toFixed(3)">
+                                                </div>
+                                            </td>
+                                            <!-- Tanggungan (C3) -->
+                                            <td class="p-3 text-center border-r border-neutral-800">
+                                                <div class="font-bold text-white"
+                                                    x-text="'Skala ' + mapTanggunganToScale(item.tanggungan)"></div>
+                                                <div class="text-[10px] text-neutral-500 font-normal mt-0.5"
+                                                    x-text="'W: ' + (mapTanggunganToScale(item.tanggungan) * (ahp.weights[2] || 0)).toFixed(3)">
+                                                </div>
+                                            </td>
+                                            <!-- Prestasi (C4) -->
+                                            <td class="p-3 text-center border-r border-neutral-800">
+                                                <div class="font-bold text-white"
+                                                    x-text="'Skala ' + mapPrestasiToScale(item.prestasi)"></div>
+                                                <div class="text-[10px] text-neutral-500 font-normal mt-0.5"
+                                                    x-text="'W: ' + (mapPrestasiToScale(item.prestasi) * (ahp.weights[3] || 0)).toFixed(3)">
+                                                </div>
+                                            </td>
+                                            <td class="p-3 text-center border-r border-neutral-800 font-bold text-emerald-400 bg-emerald-950/10 text-sm"
+                                                x-text="item.totalScore.toFixed(4)"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. TEORI AHP TAB -->
+                <div x-show="activeTab === 'theory'" class="space-y-6" x-transition>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-6 space-y-4 text-neutral-300">
+                        <div class="flex items-center gap-2.5 border-b border-neutral-800 pb-3">
+                            <i data-lucide="book-open" class="text-emerald-500 w-5 h-5"></i>
+                            <h2 class="text-lg font-bold text-white">Metodologi Analytical Hierarchy Process (AHP)</h2>
+                        </div>
+                        <p class="text-xs leading-relaxed text-neutral-400">
+                            AHP adalah metode pengambilan keputusan multikriteria yang dikembangkan oleh **Thomas L.
+                            Saaty** pada tahun 1970-an. AHP membantu menstrukturkan masalah kompleks ke dalam hierarki,
+                            mengevaluasi kepentingan relatif antarkriteria melalui perbandingan berpasangan, dan
+                            mensintesis prioritas akhir yang logis.
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                            <div class="bg-neutral-950 p-4 rounded-lg border border-neutral-800 space-y-2">
+                                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                    <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full"></span>
+                                    Skala Penilaian Saaty (1-9)
+                                </h3>
+                                <div class="overflow-hidden rounded-md border border-neutral-800">
+                                    <table class="w-full text-left text-[11px] leading-relaxed">
+                                        <thead>
+                                            <tr
+                                                class="bg-neutral-900 text-neutral-400 font-bold border-b border-neutral-800">
+                                                <th class="p-2 w-16">Nilai</th>
+                                                <th class="p-2">Definisi Tingkat Kepentingan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-neutral-900 text-neutral-400">
+                                            <tr>
+                                                <td class="p-2 font-bold font-mono text-emerald-400">1</td>
+                                                <td class="p-2">Kedua elemen sama pentingnya (Equal)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-2 font-bold font-mono text-emerald-400">3</td>
+                                                <td class="p-2">Elemen yang satu sedikit lebih penting dibanding elemen
+                                                    lain (Slight)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-2 font-bold font-mono text-emerald-400">5</td>
+                                                <td class="p-2">Elemen yang satu sangat penting dibanding elemen lain
+                                                    (Strong)</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-2 font-bold font-mono text-emerald-400">7</td>
+                                                <td class="p-2">Satu elemen jelas mutlak lebih penting (Demonstrated)
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td class="p-2 font-bold font-mono text-emerald-400">9</td>
+                                                <td class="p-2">Mutlak sangat jelas lebih penting (Absolute)</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div
+                                class="bg-neutral-950 p-4 rounded-lg border border-neutral-800 space-y-3 text-xs leading-relaxed">
+                                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                    <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full"></span>
+                                    Batas Konsistensi Ilmiah
+                                </h3>
+                                <p class="text-neutral-400">
+                                    Dalam dunia nyata, pengambil keputusan sering memiliki bias/inkonsistensi. Saaty
+                                    merumuskan **Rasio Konsistensi (Consistency Ratio - CR)** untuk menguji validitas
+                                    matriks:
+                                </p>
+                                <div
+                                    class="bg-neutral-900 p-2 rounded text-center font-mono text-emerald-400 text-[11px] border border-neutral-800">
+                                    CR = CI / RI &lt; 0.10 (10%)
+                                </div>
+                                <p class="text-neutral-400">
+                                    Jika <strong class="text-emerald-400">CR &lt; 0.10</strong>, maka inkonsistensi
+                                    pendapat masih ditoleransi dan hasil pembobotan kriteria AHP dianggap <strong
+                                        class="text-emerald-400">VALID</strong>. Jika tidak, pengambil keputusan harus
+                                    merevisi nilai slider berpasangan.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. PENYIMPANAN DATA / LOCAL STORAGE TAB (Admin-Only) -->
+                <div x-show="activeTab === 'storage'" class="space-y-6" x-transition>
+                    <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i data-lucide="hard-drive" class="text-emerald-500 w-5 h-5"></i>
+                                Penyimpanan Data (Browser Local Storage)
+                            </h2>
+                            <p class="text-xs text-neutral-400 mt-1">
+                                Seluruh data pada sistem ini (data mahasiswa, bobot perbandingan kriteria, dan kuota
+                                penerima) disimpan sepenuhnya di <strong>Local Storage</strong> browser perangkat
+                                Anda — tidak ada database server (MySQL) yang digunakan. Data akan tetap tersimpan
+                                selama Anda tidak membersihkan data situs pada browser ini, namun tidak dibagikan
+                                antar perangkat atau browser lain.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Storage Keys metadata -->
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-3.5 lg:col-span-1">
+                            <h3 class="font-bold text-white text-sm">Struktur Data di Local Storage</h3>
+
+                            <div class="space-y-2.5">
+                                <div class="p-3 bg-neutral-950 rounded-lg border border-neutral-800/80">
+                                    <span class="text-xs font-bold text-emerald-400 font-mono block">ahp_beasiswa_user</span>
+                                    <span class="text-[10px] text-neutral-400">Menyimpan sesi login yang sedang
+                                        aktif (admin atau mahasiswa).</span>
+                                </div>
+                                <div class="p-3 bg-neutral-950 rounded-lg border border-neutral-800/80">
+                                    <span class="text-xs font-bold text-emerald-400 font-mono block">ahp_beasiswa_students</span>
+                                    <span class="text-[10px] text-neutral-400">Menyimpan seluruh data identitas
+                                        mahasiswa (NIM, Nama, Jurusan) beserta nilai akademik / sosial-ekonomi.</span>
+                                </div>
+                                <div class="p-3 bg-neutral-950 rounded-lg border border-neutral-800/80">
+                                    <span class="text-xs font-bold text-emerald-400 font-mono block">ahp_beasiswa_comps</span>
+                                    <span class="text-[10px] text-neutral-400">Menyimpan matriks perbandingan
+                                        berpasangan antar kriteria untuk menghitung bobot AHP.</span>
+                                </div>
+                                <div class="p-3 bg-neutral-950 rounded-lg border border-neutral-800/80">
+                                    <span class="text-xs font-bold text-emerald-400 font-mono block">ahp_beasiswa_quota</span>
+                                    <span class="text-[10px] text-neutral-400">Menyimpan kuota jumlah penerima
+                                        beasiswa yang ditetapkan panitia.</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-2 border-t border-neutral-850 space-y-1.5 font-mono text-[10.5px]">
+                                <div class="flex justify-between">
+                                    <span class="text-neutral-500">TOTAL MAHASISWA:</span>
+                                    <span class="text-emerald-400 font-bold" x-text="storageInfo.studentsCount"></span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-neutral-500">TOTAL UKURAN:</span>
+                                    <span class="text-emerald-400 font-bold" x-text="storageInfo.sizeKB + ' KB'"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Data Management Actions -->
+                        <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-5 lg:col-span-2 space-y-4">
+                            <div class="flex items-center justify-between border-b border-neutral-800 pb-3">
+                                <h3 class="font-bold text-white text-sm">Kelola Data Local Storage</h3>
+                            </div>
+
+                            <p class="text-xs text-neutral-400 leading-relaxed">
+                                Karena data hanya tersimpan di browser ini, disarankan untuk mengekspor data secara
+                                berkala sebagai cadangan (backup), terutama sebelum membersihkan cache/data situs.
+                            </p>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <button @click="exportAllData()"
+                                    class="flex flex-col items-center justify-center gap-2 py-4 bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-800 hover:border-emerald-700 rounded-xl text-xs font-bold transition-all">
+                                    <i data-lucide="download" class="w-5 h-5 text-emerald-400"></i>
+                                    <span>Ekspor Data (JSON)</span>
+                                </button>
+
+                                <label
+                                    class="flex flex-col items-center justify-center gap-2 py-4 bg-neutral-950 hover:bg-neutral-800 text-neutral-200 border border-neutral-800 hover:border-emerald-700 rounded-xl text-xs font-bold transition-all cursor-pointer">
+                                    <i data-lucide="upload" class="w-5 h-5 text-emerald-400"></i>
+                                    <span>Impor Data (JSON)</span>
+                                    <input type="file" accept="application/json" class="hidden"
+                                        @change="importAllData($event)" />
+                                </label>
+
+                                <button @click="clearAllData()"
+                                    class="flex flex-col items-center justify-center gap-2 py-4 bg-neutral-950 hover:bg-rose-950/30 text-rose-400 border border-neutral-800 hover:border-rose-800 rounded-xl text-xs font-bold transition-all">
+                                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                                    <span>Hapus Semua Data</span>
+                                </button>
+                            </div>
+
+                            <div
+                                class="bg-neutral-950 rounded-lg border border-neutral-850 p-4 text-[10.5px] text-neutral-500 leading-relaxed">
+                                <strong class="text-neutral-300">Catatan:</strong> Ekspor data akan mengunduh sebuah
+                                file <span class="font-mono text-emerald-400">.json</span> berisi seluruh data
+                                mahasiswa, perbandingan kriteria, dan kuota. File tersebut dapat diimpor kembali
+                                kapan saja (misalnya setelah pindah browser atau membersihkan cache) untuk
+                                mengembalikan data secara utuh.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Footer Area -->
+            <footer class="bg-neutral-900 border-t border-neutral-800 py-6 px-4 text-center mt-auto">
+                <div
+                    class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500 font-mono">
+                    <span>Sistem Seleksi Beasiswa AHP &copy; 2026</span>
+                    <span class="flex items-center gap-1">
+                        Universitas Jabal Ghafur
+                    </span>
+                </div>
+            </footer>
+        </div>
+    </template>
+
+    <!-- Modals & Overlay Containers -->
+
+    <!-- 1. ADD STUDENT MODAL -->
+    <div x-show="isAddStudentModalOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        style="display: none;" x-transition>
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl space-y-5 p-6 animate-fade-in"
+            @click.away="isAddStudentModalOpen = false">
+            <div class="flex justify-between items-center border-b border-neutral-800 pb-3">
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                    <i data-lucide="user-plus" class="text-emerald-500 w-5 h-5"></i>
+                    Tambah Data Calon Penerima Beasiswa
+                </h3>
+                <button @click="isAddStudentModalOpen = false"
+                    class="text-neutral-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Form -->
+            <form @submit.prevent="addStudent()" class="space-y-4 text-xs">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">NIM Mahasiswa</label>
+                        <input type="text" x-model="studentForm.nim" required placeholder="Contoh: 220101014"
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Nama Lengkap</label>
+                        <input type="text" x-model="studentForm.nama" required placeholder="Contoh: Andi Wijaya"
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-neutral-400 font-semibold">Program Studi / Jurusan</label>
+                    <input type="text" x-model="studentForm.jurusan" required placeholder="Contoh: Teknik Informatika"
+                        class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">IPK Terakhir (Skala 0.0 - 4.0)</label>
+                        <input type="number" step="0.01" min="0" max="4" x-model.number="studentForm.ipk" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Penghasilan Orang Tua (Rupiah)</label>
+                        <input type="number" x-model.number="studentForm.penghasilan" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Jumlah Tanggungan Orang Tua</label>
+                        <input type="number" min="0" x-model.number="studentForm.tanggungan" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Tingkat Prestasi Non-Akademik</label>
+                        <select x-model.number="studentForm.prestasi"
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white">
+                            <option value="5">Internasional (Sertifikat/Medali)</option>
+                            <option value="4">Nasional (Juara 1-3)</option>
+                            <option value="3">Provinsi (Juara 1-3)</option>
+                            <option value="2">Kabupaten/Kota / Universitas</option>
+                            <option value="1">Tidak Ada / Internal Saja</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-3">
+                    <button type="button" @click="exportStudentToPDF()"
+                        class="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white rounded-lg font-bold flex items-center gap-1.5 transition-colors border border-neutral-750">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-500"></i>
+                        <span>Ekspor PDF</span>
+                    </button>
+                    <div class="flex gap-3">
+                        <button type="button" @click="isAddStudentModalOpen = false"
+                            class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg font-bold">Batal</button>
+                        <button type="submit"
+                            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">Simpan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. EDIT STUDENT MODAL -->
+    <div x-show="isEditStudentModalOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+        style="display: none;" x-transition>
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl space-y-5 p-6 animate-fade-in"
+            @click.away="isEditStudentModalOpen = false">
+            <div class="flex justify-between items-center border-b border-neutral-800 pb-3">
+                <h3 class="font-bold text-white text-base flex items-center gap-2">
+                    <i data-lucide="edit-2" class="text-emerald-400 w-5 h-5"></i>
+                    Edit Data Pelamar
+                </h3>
+                <button @click="isEditStudentModalOpen = false"
+                    class="text-neutral-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Form -->
+            <form @submit.prevent="updateStudent()" class="space-y-4 text-xs">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">NIM Mahasiswa</label>
+                        <input type="text" x-model="studentForm.nim" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Nama Lengkap</label>
+                        <input type="text" x-model="studentForm.nama" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-neutral-400 font-semibold">Program Studi / Jurusan</label>
+                    <input type="text" x-model="studentForm.jurusan" required
+                        class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">IPK Terakhir (Skala 0.0 - 4.0)</label>
+                        <input type="number" step="0.01" min="0" max="4" x-model.number="studentForm.ipk" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Penghasilan Orang Tua (Rupiah)</label>
+                        <input type="number" x-model.number="studentForm.penghasilan" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Jumlah Tanggungan Orang Tua</label>
+                        <input type="number" min="0" x-model.number="studentForm.tanggungan" required
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-neutral-400 font-semibold">Tingkat Prestasi Non-Akademik</label>
+                        <select x-model.number="studentForm.prestasi"
+                            class="w-full bg-neutral-950 border border-neutral-850 rounded-xl px-3.5 py-2.5 text-white">
+                            <option value="5">Internasional (Sertifikat/Medali)</option>
+                            <option value="4">Nasional (Juara 1-3)</option>
+                            <option value="3">Provinsi (Juara 1-3)</option>
+                            <option value="2">Kabupaten/Kota / Universitas</option>
+                            <option value="1">Tidak Ada / Internal Saja</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-3">
+                    <button type="button" @click="exportStudentToPDF()"
+                        class="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white rounded-lg font-bold flex items-center gap-1.5 transition-colors border border-neutral-750">
+                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-emerald-500"></i>
+                        <span>Ekspor PDF</span>
+                    </button>
+                    <div class="flex gap-3">
+                        <button type="button" @click="isEditStudentModalOpen = false"
+                            class="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg font-bold">Batal</button>
+                        <button type="submit"
+                            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">Simpan
+                            Perubahan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. TOAST MESSAGES -->
+    <div class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none">
+        <template x-if="successToast">
+            <div class="p-3 rounded-xl bg-emerald-900/85 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2 shadow-lg backdrop-blur"
+                x-text="successToast"></div>
+        </template>
+        <template x-if="errorToast">
+            <div class="p-3 rounded-xl bg-rose-900/85 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2 shadow-lg backdrop-blur"
+                x-text="errorToast"></div>
+        </template>
+    </div>
+
+    <!-- Alpine.js Application Logic -->
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('ahpApp', () => ({
+                // View states
+                activeTab: 'dashboard',
+                user: null,
+
+                // Modal variables
+                isAddStudentModalOpen: false,
+                isEditStudentModalOpen: false,
+                editingStudentId: null,
+
+                // Toasts
+                successToast: '',
+                errorToast: '',
+
+                // Add/Edit student raw fields
+                studentForm: {
+                    nim: '',
+                    nama: '',
+                    jurusan: '',
+                    ipk: 3.5,
+                    penghasilan: 2500000,
+                    tanggungan: 3,
+                    prestasi: 1
+                },
+
+                // Criteria list
+                criteria: [
+                    { id: 'k1', kode: 'C1', nama: 'Indeks Prestasi Kumulatif (IPK)', jenis: 'benefit' },
+                    { id: 'k2', kode: 'C2', nama: 'Penghasilan Orang Tua', jenis: 'cost' },
+                    { id: 'k3', kode: 'C3', nama: 'Jumlah Tanggungan Orang Tua', jenis: 'benefit' },
+                    { id: 'k4', kode: 'C4', nama: 'Prestasi Non-Akademik', jenis: 'benefit' }
+                ],
+
+                // Dynamic variables
+                students: [],
+                comparisons: [],
+                quota: 3,
+
+                // Login controls
+                loginTab: 'admin',
+                loginUsername: '',
+                loginPassword: '',
+                loginError: '',
+
+                // Local Storage status
+                syncStatus: 'Tersimpan',
+                storageInfo: {
+                    studentsCount: 0,
+                    sizeKB: '0.00'
+                },
+
+                // Kunci-kunci Local Storage yang digunakan sistem ini
+                storageKeys: {
+                    user: 'ahp_beasiswa_user',
+                    students: 'ahp_beasiswa_students',
+                    comparisons: 'ahp_beasiswa_comps',
+                    quota: 'ahp_beasiswa_quota'
+                },
+
+                async init() {
+                    // Load User Session
+                    const savedUser = localStorage.getItem(this.storageKeys.user);
+                    if (savedUser) {
+                        this.user = JSON.parse(savedUser);
+                    }
+
+                    // Load data mahasiswa dari Local Storage
+                    const savedStudents = localStorage.getItem(this.storageKeys.students);
+                    if (savedStudents) {
+                        this.students = JSON.parse(savedStudents);
+                    }
+
+                    // Load perbandingan kriteria dari Local Storage, atau isi nilai default jika belum ada
+                    const savedComps = localStorage.getItem(this.storageKeys.comparisons);
+                    if (savedComps) {
+                        this.comparisons = JSON.parse(savedComps);
+                    } else {
+                        this.comparisons = this.getDefaultComparisons();
+                        this.saveComparisons();
+                    }
+
+                    // Load kuota dari Local Storage
+                    const savedQuota = localStorage.getItem(this.storageKeys.quota);
+                    if (savedQuota) {
+                        this.quota = parseInt(savedQuota);
+                    }
+
+                    // Perbarui info status penyimpanan lokal
+                    this.checkStorage();
+
+                    // Run Lucide initially
+                    this.$nextTick(() => { lucide.createIcons(); });
+
+                    // Watch tabs or user changes to refresh icons dynamically
+                    this.$watch('activeTab', () => { this.$nextTick(() => { lucide.createIcons(); }); });
+                    this.$watch('user', () => { this.$nextTick(() => { lucide.createIcons(); }); });
+                    this.$watch('isAddStudentModalOpen', () => { this.$nextTick(() => { lucide.createIcons(); }); });
+                    this.$watch('isEditStudentModalOpen', () => { this.$nextTick(() => { lucide.createIcons(); }); });
+                },
+
+                // Generate ID unik sederhana untuk data baru
+                generateId() {
+                    return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+                },
+
+                getDefaultComparisons() {
+                    return [
+                        { id: 'p1_2', kriteria_a_id: 'k1', kriteria_b_id: 'k2', nilai: 2 },
+                        { id: 'p1_3', kriteria_a_id: 'k1', kriteria_b_id: 'k3', nilai: 3 },
+                        { id: 'p1_4', kriteria_a_id: 'k1', kriteria_b_id: 'k4', nilai: 4 },
+                        { id: 'p2_3', kriteria_a_id: 'k2', kriteria_b_id: 'k3', nilai: 2 },
+                        { id: 'p2_4', kriteria_a_id: 'k2', kriteria_b_id: 'k4', nilai: 3 },
+                        { id: 'p3_4', kriteria_a_id: 'k3', kriteria_b_id: 'k4', nilai: 2 }
+                    ];
+                },
+
+                // Storage methods (Local Storage sepenuhnya, tanpa server/database)
+                saveStudents() {
+                    localStorage.setItem(this.storageKeys.students, JSON.stringify(this.students));
+                    this.updateStorageInfo();
+                },
+                saveComparisons() {
+                    localStorage.setItem(this.storageKeys.comparisons, JSON.stringify(this.comparisons));
+                },
+                saveQuota() {
+                    localStorage.setItem(this.storageKeys.quota, this.quota);
+                },
+
+                // Authentication
+                login() {
+                    const u = this.loginUsername.trim();
+                    const p = this.loginPassword.trim();
+
+                    if (!u || !p) {
+                        this.loginError = this.loginTab === 'admin' ? 'Username dan Password wajib diisi.' : 'Nama Lengkap dan NIM wajib diisi.';
+                        return;
+                    }
+
+                    if (this.loginTab === 'admin') {
+                        if (u === 'admin' && p === 'admin123') {
+                            this.setSession({ username: 'admin', role: 'admin' });
+                        } else {
+                            this.loginError = 'Kredensial Admin salah (admin / admin123).';
+                        }
+                    } else {
+                        const matched = this.students.find(s =>
+                            s.nim === p && s.nama.toLowerCase() === u.toLowerCase()
+                        );
+                        if (matched) {
+                            this.setSession({
+                                username: matched.nim,
+                                role: 'mahasiswa',
+                                nama: matched.nama,
+                                nim: matched.nim,
+                                studentId: matched.id
+                            });
+                        } else if (u.toLowerCase() === 'mahasiswa' && p === 'admin123') {
+                            this.setSession({ username: 'mahasiswa', role: 'mahasiswa', nama: 'Pelamar Umum' });
+                        } else {
+                            this.loginError = 'Kredensial Mahasiswa salah. Gunakan Nama Lengkap yang terdaftar dan NIM Anda yang sesuai.';
+                        }
+                    }
+                },
+                quickLogin(role, nim = null) {
+                    if (role === 'admin') {
+                        this.setSession({ username: 'admin', role: 'admin' });
+                    } else if (role === 'mahasiswa' && !nim) {
+                        this.setSession({ username: 'mahasiswa', role: 'mahasiswa', nama: 'Pelamar Umum' });
+                    } else {
+                        const matched = this.students.find(s => s.nim === nim);
+                        if (matched) {
+                            this.setSession({
+                                username: matched.nim,
+                                role: 'mahasiswa',
+                                nama: matched.nama,
+                                nim: matched.nim,
+                                studentId: matched.id
+                            });
+                        }
+                    }
+                },
+                setSession(sessionObj) {
+                    this.user = sessionObj;
+                    localStorage.setItem('ahp_beasiswa_user', JSON.stringify(sessionObj));
+                    this.loginUsername = '';
+                    this.loginPassword = '';
+                    this.loginError = '';
+                    this.activeTab = 'dashboard';
+                    this.showToast('Masuk berhasil!', 'success');
+                },
+                logout() {
+                    this.user = null;
+                    localStorage.removeItem('ahp_beasiswa_user');
+                    this.activeTab = 'dashboard';
+                    this.showToast('Keluar berhasil.', 'success');
+                },
+
+                // Criteria Comparisons Slider helpers
+                compToSliderValue(nilai) {
+                    if (nilai === 1) return 0;
+                    if (nilai > 1) return Math.round(nilai);
+                    if (nilai < 1 && nilai > 0) return -Math.round(1 / nilai);
+                    return 0;
+                },
+                sliderToCompValue(sliderVal) {
+                    if (sliderVal === 0) return 1;
+                    if (sliderVal >= 1) return sliderVal;
+                    return 1 / Math.abs(sliderVal);
+                },
+                updateComparisonValue(compId, sliderValue) {
+                    const mappedValue = this.sliderToCompValue(parseInt(sliderValue));
+                    const idx = this.comparisons.findIndex(c => c.id === compId);
+                    if (idx !== -1) {
+                        this.comparisons[idx].nilai = mappedValue;
+                        this.saveComparisons();
+                    }
+                },
+                resetComparisons() {
+                    this.comparisons = this.getDefaultComparisons();
+                    this.saveComparisons();
+                    this.showToast('Perbandingan berpasangan di-reset ke nilai default.', 'success');
+                },
+
+                getCriteriaNama(id) {
+                    const matched = this.criteria.find(c => c.id === id);
+                    return matched ? matched.nama : '';
+                },
+                getCriteriaKode(id) {
+                    const matched = this.criteria.find(c => c.id === id);
+                    return matched ? matched.kode : '';
+                },
+
+                getScaleExplanation(val, nameA, nameB) {
+                    if (val === 1) {
+                        return `<span class="text-neutral-400"><strong>${nameA}</strong> dan <strong>${nameB}</strong> sama pentingnya.</span>`;
+                    }
+                    if (val > 1) {
+                        const scaleVal = Math.round(val);
+                        let desc = 'sedikit lebih penting';
+                        if (scaleVal >= 7) desc = 'mutlak sangat jelas lebih penting';
+                        else if (scaleVal >= 5) desc = 'sangat penting';
+                        else if (scaleVal >= 3) desc = 'lebih penting';
+                        return `<span class="text-emerald-400"><strong>${nameA}</strong> ${desc} (${scaleVal}x) dibanding <strong>${nameB}</strong>.</span>`;
+                    }
+                    if (val < 1 && val > 0) {
+                        const invVal = Math.round(1 / val);
+                        let desc = 'sedikit lebih penting';
+                        if (invVal >= 7) desc = 'mutlak sangat jelas lebih penting';
+                        else if (invVal >= 5) desc = 'sangat penting';
+                        else if (invVal >= 3) desc = 'lebih penting';
+                        return `<span class="text-emerald-500/80"><strong>${nameB}</strong> ${desc} (${invVal}x) dibanding <strong>${nameA}</strong>.</span>`;
+                    }
+                    return '<span class="text-neutral-500">Nilai tidak valid</span>';
+                },
+
+                // AHP Mathematical Calculations
+                get ahp() {
+                    const n = this.criteria.length;
+                    const matrix = Array(n).fill(null).map(() => Array(n).fill(1));
+                    const idToIndex = { k1: 0, k2: 1, k3: 2, k4: 3 };
+
+                    this.comparisons.forEach((comp) => {
+                        const idxA = idToIndex[comp.kriteria_a_id];
+                        const idxB = idToIndex[comp.kriteria_b_id];
+                        if (idxA !== undefined && idxB !== undefined) {
+                            matrix[idxA][idxB] = comp.nilai;
+                            matrix[idxB][idxA] = 1 / comp.nilai;
+                        }
+                    });
+
+                    // Column Sums
+                    const colSums = Array(n).fill(0);
+                    for (let col = 0; col < n; col++) {
+                        for (let row = 0; row < n; row++) {
+                            colSums[col] += matrix[row][col];
+                        }
+                    }
+
+                    // Normalize Matrix
+                    const normalizedMatrix = Array(n).fill(null).map(() => Array(n).fill(0));
+                    for (let row = 0; row < n; row++) {
+                        for (let col = 0; col < n; col++) {
+                            normalizedMatrix[row][col] = colSums[col] !== 0 ? matrix[row][col] / colSums[col] : 0;
+                        }
+                    }
+
+                    // Weights (average row sums of normalized matrix)
+                    const weights = Array(n).fill(0);
+                    for (let row = 0; row < n; row++) {
+                        let rowSum = 0;
+                        for (let col = 0; col < n; col++) {
+                            rowSum += normalizedMatrix[row][col];
+                        }
+                        weights[row] = rowSum / n;
+                    }
+
+                    // Consistency metrics
+                    const wsv = Array(n).fill(0);
+                    for (let row = 0; row < n; row++) {
+                        for (let col = 0; col < n; col++) {
+                            wsv[row] += matrix[row][col] * weights[col];
+                        }
+                    }
+
+                    const cv = Array(n).fill(0);
+                    for (let i = 0; i < n; i++) {
+                        cv[i] = weights[i] !== 0 ? wsv[i] / weights[i] : 0;
+                    }
+
+                    const lambdaMax = cv.reduce((a, b) => a + b, 0) / n;
+                    const ci = (lambdaMax - n) / (n - 1);
+                    const ri = 0.90; // for n=4
+                    const cr = ci / ri;
+                    const isConsistent = cr < 0.1;
+
+                    return {
+                        matrix,
+                        colSums,
+                        normalizedMatrix,
+                        weights,
+                        wsv,
+                        cv,
+                        lambdaMax,
+                        ci,
+                        cr,
+                        isConsistent
+                    };
+                },
+
+                // Alternatif synthesis & composite rankings
+                get rankedStudents() {
+                    const w = this.ahp.weights;
+                    const result = this.students.map((student) => {
+                        const s1 = this.mapIpkToScale(student.ipk);
+                        const s2 = this.mapPenghasilanToScale(student.penghasilan);
+                        const s3 = this.mapTanggunganToScale(student.tanggungan);
+                        const s4 = this.mapPrestasiToScale(student.prestasi);
+
+                        const totalScore = (s1 * (w[0] || 0)) + (s2 * (w[1] || 0)) + (s3 * (w[2] || 0)) + (s4 * (w[3] || 0));
+                        return {
+                            ...student,
+                            totalScore
+                        };
+                    });
+
+                    // Sort descending by total score
+                    return result.sort((a, b) => b.totalScore - a.totalScore);
+                },
+
+                // Scales mapping functions
+                mapIpkToScale(ipk) {
+                    if (ipk >= 3.8) return 5;
+                    if (ipk >= 3.5) return 4;
+                    if (ipk >= 3.0) return 3;
+                    if (ipk >= 2.5) return 2;
+                    return 1;
+                },
+                mapPenghasilanToScale(penghasilan) {
+                    if (penghasilan <= 1500000) return 5;
+                    if (penghasilan <= 3000000) return 4;
+                    if (penghasilan <= 5000000) return 3;
+                    if (penghasilan <= 7500000) return 2;
+                    return 1;
+                },
+                mapTanggunganToScale(tanggungan) {
+                    if (tanggungan >= 5) return 5;
+                    if (tanggungan === 4) return 4;
+                    if (tanggungan === 3) return 3;
+                    if (tanggungan === 2) return 2;
+                    return 1;
+                },
+                mapPrestasiToScale(prestasi) {
+                    return Math.min(Math.max(Math.round(prestasi), 1), 5);
+                },
+                getPrestasiName(prestasi) {
+                    switch (Math.round(prestasi)) {
+                        case 5: return 'Internasional (Sertifikat/Medali)';
+                        case 4: return 'Nasional (Juara 1-3)';
+                        case 3: return 'Provinsi (Juara 1-3)';
+                        case 2: return 'Kabupaten/Kota / Universitas';
+                        default: return 'Tidak Ada / Internal Saja';
+                    }
+                },
+                formatRupiah(value) {
+                    return new Intl.NumberFormat('id-ID', {
+                        style: 'currency',
+                        currency: 'IDR',
+                        minimumFractionDigits: 0
+                    }).format(value);
+                },
+
+                // Student status checking (for logged-in student)
+                getStudentRank(studentId) {
+                    const idx = this.rankedStudents.findIndex(s => s.id === studentId);
+                    return idx !== -1 ? idx + 1 : 0;
+                },
+                getStudentScore(studentId) {
+                    const found = this.rankedStudents.find(s => s.id === studentId);
+                    return found ? found.totalScore.toFixed(4) : '0.0000';
+                },
+                isStudentAccepted(studentId) {
+                    const rank = this.getStudentRank(studentId);
+                    return rank > 0 && rank <= this.quota;
+                },
+
+                // CRUD Mahasiswa
+                resetStudentForm() {
+                    this.studentForm = {
+                        nim: '',
+                        nama: '',
+                        jurusan: '',
+                        ipk: 3.5,
+                        penghasilan: 2500000,
+                        tanggungan: 3,
+                        prestasi: 1
+                    };
+                    this.editingStudentId = null;
+                },
+                addStudent() {
+                    const form = this.studentForm;
+                    if (!form.nim || !form.nama || !form.jurusan) {
+                        this.showToast('Mohon lengkapi semua field.', 'error');
+                        return;
+                    }
+                    if (this.students.some(s => s.nim === form.nim)) {
+                        this.showToast('NIM Mahasiswa sudah terdaftar!', 'error');
+                        return;
+                    }
+
+                    const newMhs = {
+                        id: this.generateId(),
+                        nim: form.nim.trim(),
+                        nama: form.nama.trim(),
+                        jurusan: form.jurusan.trim(),
+                        ipk: parseFloat(form.ipk),
+                        penghasilan: parseInt(form.penghasilan),
+                        tanggungan: parseInt(form.tanggungan),
+                        prestasi: parseInt(form.prestasi)
+                    };
+
+                    this.students.push(newMhs);
+                    this.saveStudents();
+                    this.isAddStudentModalOpen = false;
+                    this.resetStudentForm();
+                    this.showToast('Pelamar baru berhasil ditambahkan.', 'success');
+                },
+                openEditStudent(std) {
+                    this.editingStudentId = std.id;
+                    this.studentForm = {
+                        nim: std.nim,
+                        nama: std.nama,
+                        jurusan: std.jurusan,
+                        ipk: std.ipk,
+                        penghasilan: std.penghasilan,
+                        tanggungan: std.tanggungan,
+                        prestasi: std.prestasi
+                    };
+                    this.isEditStudentModalOpen = true;
+                },
+                updateStudent() {
+                    const idx = this.students.findIndex(s => s.id === this.editingStudentId);
+                    if (idx !== -1) {
+                        const form = this.studentForm;
+                        if (this.students.some(s => s.nim === form.nim.trim() && s.id !== this.editingStudentId)) {
+                            this.showToast('NIM Mahasiswa sudah terdaftar pada data lain!', 'error');
+                            return;
+                        }
+                        const updatedMhs = {
+                            id: this.editingStudentId,
+                            nim: form.nim.trim(),
+                            nama: form.nama.trim(),
+                            jurusan: form.jurusan.trim(),
+                            ipk: parseFloat(form.ipk),
+                            penghasilan: parseInt(form.penghasilan),
+                            tanggungan: parseInt(form.tanggungan),
+                            prestasi: parseInt(form.prestasi)
+                        };
+
+                        this.students[idx] = updatedMhs;
+                        this.saveStudents();
+                        this.isEditStudentModalOpen = false;
+                        this.resetStudentForm();
+                        this.showToast('Data pelamar berhasil diperbarui.', 'success');
+                    }
+                },
+                deleteStudent(id) {
+                    if (confirm('Apakah Anda yakin ingin menghapus data pelamar ini?')) {
+                        this.students = this.students.filter(s => s.id !== id);
+                        this.saveStudents();
+                        this.showToast('Pelamar berhasil dihapus.', 'success');
+                    }
+                },
+
+                exportStudentToPDF(student) {
+                    try {
+                        if (typeof html2pdf === 'undefined') {
+                            this.showToast('Menghubungkan ke layanan PDF... Mohon tunggu sebentar.', 'error');
+                            return;
+                        }
+
+                        if (!student) {
+                            student = {
+                                nim: this.studentForm.nim || '-',
+                                nama: this.studentForm.nama || '-',
+                                jurusan: this.studentForm.jurusan || '-',
+                                ipk: this.studentForm.ipk || 0,
+                                penghasilan: this.studentForm.penghasilan || 0,
+                                tanggungan: this.studentForm.tanggungan || 0,
+                                prestasi: this.studentForm.prestasi || 1
+                            };
+                        }
+
+                        if (student.nim === '-' || student.nama === '-') {
+                            this.showToast('Lengkapi minimal Nama dan NIM untuk ekspor PDF.', 'error');
+                            return;
+                        }
+
+                        // Determine rank and acceptance status
+                        let studentId = student.id;
+                        if (!studentId && student.nim) {
+                            const found = this.students.find(s => s.nim === student.nim);
+                            if (found) {
+                                studentId = found.id;
+                                student = found;
+                            }
+                        }
+
+                        let isAccepted = false;
+                        let rank = 0;
+                        let totalScore = 0;
+
+                        if (studentId) {
+                            rank = this.getStudentRank(studentId);
+                            isAccepted = this.isStudentAccepted(studentId);
+                            totalScore = parseFloat(this.getStudentScore(studentId));
+                        } else {
+                            // Temporary calculation for new/draft student
+                            const tempId = 'temp_' + Date.now();
+                            const tempStudent = {
+                                id: tempId,
+                                nim: student.nim,
+                                nama: student.nama,
+                                jurusan: student.jurusan,
+                                ipk: parseFloat(student.ipk || 0),
+                                penghasilan: parseFloat(student.penghasilan || 0),
+                                tanggungan: parseInt(student.tanggungan || 0),
+                                prestasi: parseInt(student.prestasi || 1)
+                            };
+
+                            const tempStudentsList = [...this.students, tempStudent];
+                            const w = this.ahp.weights;
+                            const ranked = tempStudentsList.map((s) => {
+                                const s1 = this.mapIpkToScale(s.ipk);
+                                const s2 = this.mapPenghasilanToScale(s.penghasilan);
+                                const s3 = this.mapTanggunganToScale(s.tanggungan);
+                                const s4 = this.mapPrestasiToScale(s.prestasi);
+                                const score = (s1 * (w[0] || 0)) + (s2 * (w[1] || 0)) + (s3 * (w[2] || 0)) + (s4 * (w[3] || 0));
+                                return { id: s.id, totalScore: score };
+                            }).sort((a, b) => b.totalScore - a.totalScore);
+
+                            const idx = ranked.findIndex(r => r.id === tempId);
+                            rank = idx !== -1 ? idx + 1 : 0;
+                            isAccepted = rank > 0 && rank <= this.quota;
+                            totalScore = ranked[idx] ? ranked[idx].totalScore : 0;
+                        }
+
+                        const statusText = isAccepted ? 'LULUS (Penerima Beasiswa)' : 'CADANGAN';
+                        const statusColorBg = isAccepted ? '#f0fdf4' : '#fffbeb';
+                        const statusColorBorder = isAccepted ? '#10b981' : '#f59e0b';
+                        const statusColorText = isAccepted ? '#15803d' : '#b45309';
+
+                        // Map prestasi value to readable text
+                        const getPrestasiName = (val) => {
+                            switch (parseInt(val)) {
+                                case 5: return "Internasional (Sertifikat/Medali)";
+                                case 4: return "Nasional (Juara 1-3)";
+                                case 3: return "Provinsi (Juara 1-3)";
+                                case 2: return "Kabupaten/Kota / Universitas";
+                                case 1: return "Tidak Ada / Internal Saja";
+                                default: return "Tidak Ada / Internal Saja";
+                            }
+                        };
+
+                        const formattedPenghasilan = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(student.penghasilan);
+
+                        // Create a beautiful print container
+                        const printContainer = document.createElement('div');
+                        printContainer.style.fontFamily = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+                        printContainer.style.color = "#1f2937";
+                        printContainer.style.padding = "40px";
+                        printContainer.style.background = "#ffffff";
+                        printContainer.style.width = "100%";
+                        printContainer.style.boxSizing = "border-box";
+
+                        printContainer.innerHTML = `
+                            <div style="border-bottom: 3px double #10b981; padding-bottom: 15px; margin-bottom: 25px; text-align: center;">
+                                <h1 style="font-size: 22px; font-weight: 800; color: #065f46; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">Sistem Seleksi Beasiswa AHP</h1>
+                                <p style="font-size: 11px; color: #4b5563; margin: 5px 0 0 0; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Formulir & Bukti Pendaftaran Pelamar Mahasiswa</p>
+                            </div>
+
+                            <div style="margin-bottom: 20px;">
+                                <p style="font-size: 11px; color: #6b7280; font-style: italic; margin: 0; text-align: right;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+                            </div>
+
+                            <div style="background-color: ${statusColorBg}; border: 1px solid ${statusColorBorder}; border-left-width: 5px; padding: 15px; margin-bottom: 25px; border-radius: 6px;">
+                                <h2 style="font-size: 15px; font-weight: 800; color: ${statusColorText}; margin: 0 0 5px 0; text-transform: uppercase; letter-spacing: 0.5px;">Status Kelulusan: ${statusText}</h2>
+                                <p style="font-size: 11.5px; color: ${statusColorText}; margin: 0; line-height: 1.5;">Berdasarkan hasil perhitungan Analytical Hierarchy Process (AHP), pelamar berada di <strong>Peringkat #${rank}</strong> dengan total skor komposit <strong>${totalScore.toFixed(4)}</strong> (Kapasitas kuota penerimaan: ${this.quota} mahasiswa).</p>
+                            </div>
+
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 12px;">
+                                <thead>
+                                    <tr style="background-color: #f3f4f6;">
+                                        <th colspan="2" style="text-align: left; padding: 10px 12px; font-weight: 700; border: 1px solid #e5e7eb; border-bottom: 2px solid #d1d5db; color: #374151; font-size: 13px;">INFORMASI MAHASISWA</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td style="width: 35%; padding: 10px 12px; font-weight: 600; color: #4b5563; border: 1px solid #e5e7eb; background-color: #fafafa;">Nama Lengkap</td>
+                                        <td style="padding: 10px 12px; font-weight: 700; color: #111827; border: 1px solid #e5e7eb;">${student.nama}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 12px; font-weight: 600; color: #4b5563; border: 1px solid #e5e7eb; background-color: #fafafa;">NIM (Nomor Induk Mahasiswa)</td>
+                                        <td style="padding: 10px 12px; color: #111827; border: 1px solid #e5e7eb; font-family: monospace; font-size: 13px; font-weight: 600;">${student.nim}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 12px; font-weight: 600; color: #4b5563; border: 1px solid #e5e7eb; background-color: #fafafa;">Program Studi / Jurusan</td>
+                                        <td style="padding: 10px 12px; color: #111827; border: 1px solid #e5e7eb;">${student.jurusan}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 12px;">
+                                <thead>
+                                    <tr style="background-color: #f3f4f6;">
+                                        <th colspan="3" style="text-align: left; padding: 10px 12px; font-weight: 700; border: 1px solid #e5e7eb; border-bottom: 2px solid #d1d5db; color: #374151; font-size: 13px;">KRITERIA EVALUASI BEASISWA</th>
+                                    </tr>
+                                    <tr style="background-color: #fafafa; font-size: 11px; text-transform: uppercase;">
+                                        <th style="padding: 8px 12px; font-weight: 600; color: #6b7280; border: 1px solid #e5e7eb; text-align: left;">Kriteria</th>
+                                        <th style="padding: 8px 12px; font-weight: 600; color: #6b7280; border: 1px solid #e5e7eb; text-align: right; width: 35%;">Nilai Input</th>
+                                        <th style="padding: 8px 12px; font-weight: 600; color: #6b7280; border: 1px solid #e5e7eb; text-align: center; width: 25%;">Skala Konversi AHP</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td style="padding: 10px 12px; font-weight: 600; border: 1px solid #e5e7eb;">IPK Terakhir (C1)</td>
+                                        <td style="padding: 10px 12px; text-align: right; border: 1px solid #e5e7eb; font-weight: 600;">${student.ipk}</td>
+                                        <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #10b981; border: 1px solid #e5e7eb; background-color: #f9fafb;">Skala ${this.mapIpkToScale(student.ipk)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 12px; font-weight: 600; border: 1px solid #e5e7eb;">Penghasilan Orang Tua (C2)</td>
+                                        <td style="padding: 10px 12px; text-align: right; border: 1px solid #e5e7eb; font-weight: 600;">${formattedPenghasilan}</td>
+                                        <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #10b981; border: 1px solid #e5e7eb; background-color: #f9fafb;">Skala ${this.mapPenghasilanToScale(student.penghasilan)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 12px; font-weight: 600; border: 1px solid #e5e7eb;">Jumlah Tanggungan (C3)</td>
+                                        <td style="padding: 10px 12px; text-align: right; border: 1px solid #e5e7eb; font-weight: 600;">${student.tanggungan} Anak</td>
+                                        <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #10b981; border: 1px solid #e5e7eb; background-color: #f9fafb;">Skala ${this.mapTanggunganToScale(student.tanggungan)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 12px; font-weight: 600; border: 1px solid #e5e7eb;">Tingkat Prestasi (C4)</td>
+                                        <td style="padding: 10px 12px; text-align: right; border: 1px solid #e5e7eb; font-weight: 600; font-size: 11px;">${getPrestasiName(student.prestasi)}</td>
+                                        <td style="padding: 10px 12px; text-align: center; font-weight: 700; color: #10b981; border: 1px solid #e5e7eb; background-color: #f9fafb;">Skala ${this.mapPrestasiToScale(student.prestasi)}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 50px; font-size: 11px; color: #4b5563;">
+                                <div style="text-align: center; width: 35%;">
+                                    <p style="margin-bottom: 60px;">Petugas Verifikasi,</p>
+                                    <div style="border-top: 1px solid #9ca3af; width: 100%; margin: 0 auto; padding-top: 5px; font-weight: 600;">Panitia Seleksi Beasiswa</div>
+                                </div>
+                                <div style="text-align: center; width: 35%;">
+                                    <p style="margin-bottom: 60px;">Mahasiswa Pelamar,</p>
+                                    <div style="border-top: 1px solid #9ca3af; width: 100%; margin: 0 auto; padding-top: 5px; font-weight: 700; color: #111827;">${student.nama}</div>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 40px; border-top: 1px solid #e5e7eb; padding-top: 15px; text-align: center; font-size: 9px; color: #9ca3af;">
+                                Sistem Seleksi Beasiswa ini dijalankan secara otomatis berdasarkan bobot AHP (Analytical Hierarchy Process).<br/>
+                                Cetak dokumen ini sebagai bukti pendaftaran yang sah dalam proses seleksi.
+                            </div>
+                        `;
+
+                        const opt = {
+                            margin: 15,
+                            filename: `formulir_pendaftaran_${student.nim}.pdf`,
+                            image: { type: 'jpeg', quality: 0.98 },
+                            html2canvas: { scale: 2, useCORS: true },
+                            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                        };
+
+                        html2pdf().from(printContainer).set(opt).save();
+                        this.showToast('PDF berhasil diekspor!', 'success');
+                    } catch (e) {
+                        console.error(e);
+                        this.showToast('Gagal mengekspor ke PDF.', 'error');
+                    }
+                },
+
+                exportAllStudentsToPDF() {
+                    try {
+                        if (typeof html2pdf === 'undefined') {
+                            this.showToast('Menghubungkan ke layanan PDF... Mohon tunggu sebentar.', 'error');
+                            return;
+                        }
+
+                        if (this.students.length === 0) {
+                            this.showToast('Tidak ada data mahasiswa untuk diekspor.', 'error');
+                            return;
+                        }
+
+                        const printContainer = document.createElement('div');
+                        printContainer.style.fontFamily = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+                        printContainer.style.color = "#1f2937";
+                        printContainer.style.padding = "40px";
+                        printContainer.style.background = "#ffffff";
+                        printContainer.style.width = "100%";
+                        printContainer.style.boxSizing = "border-box";
+
+                        let rowsHTML = '';
+                        this.rankedStudents.forEach((student, index) => {
+                            const formattedPenghasilan = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(student.penghasilan);
+
+                            let prestasiName = "Tidak Ada";
+                            switch (parseInt(student.prestasi)) {
+                                case 5: prestasiName = "Inter"; break;
+                                case 4: prestasiName = "Nasional"; break;
+                                case 3: prestasiName = "Provinsi"; break;
+                                case 2: prestasiName = "Kab/Kota"; break;
+                                case 1: prestasiName = "Tidak Ada"; break;
+                            }
+
+                            const isAccepted = (index < this.quota);
+                            const statusText = isAccepted ? 'LULUS' : 'CADANGAN';
+                            const badgeBg = isAccepted ? '#dcfce7' : '#fef3c7';
+                            const badgeBorder = isAccepted ? '#86efac' : '#fde047';
+                            const badgeTextColor = isAccepted ? '#166534' : '#92400e';
+
+                            rowsHTML += `
+                                <tr style="border-bottom: 1px solid #e5e7eb; font-size: 10.5px; ${isAccepted ? 'background-color: #fafdfb;' : ''}">
+                                    <td style="padding: 8px 6px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">${index + 1}</td>
+                                    <td style="padding: 8px 6px; border: 1px solid #e5e7eb;">
+                                        <strong style="color: #111827; display: block; font-size: 11px;">${student.nama}</strong>
+                                        <span style="color: #6b7280; font-size: 9.5px; font-family: monospace;">${student.nim}</span>
+                                    </td>
+                                    <td style="padding: 8px 6px; border: 1px solid #e5e7eb; color: #374151;">${student.jurusan}</td>
+                                    <td style="padding: 8px 6px; text-align: center; font-weight: 600; border: 1px solid #e5e7eb; color: #111827;">${student.ipk}</td>
+                                    <td style="padding: 8px 6px; text-align: right; border: 1px solid #e5e7eb; color: #374151; font-size: 10px;">${formattedPenghasilan}</td>
+                                    <td style="padding: 8px 6px; text-align: center; border: 1px solid #e5e7eb; color: #374151;">${student.tanggungan} Anak</td>
+                                    <td style="padding: 8px 6px; border: 1px solid #e5e7eb; color: #374151;">${prestasiName}</td>
+                                    <td style="padding: 8px 6px; text-align: center; font-weight: bold; border: 1px solid #e5e7eb; color: #065f46; background-color: #f0fdf4;">${student.totalScore.toFixed(4)}</td>
+                                    <td style="padding: 8px 6px; text-align: center; border: 1px solid #e5e7eb;">
+                                        <span style="display: inline-block; padding: 4px 8px; font-size: 9px; font-weight: 800; border-radius: 9999px; background-color: ${badgeBg}; border: 1px solid ${badgeBorder}; color: ${badgeTextColor}; text-transform: uppercase; letter-spacing: 0.5px;">
+                                            ${statusText}
+                                        </span>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+
+                        printContainer.innerHTML = `
+                            <div style="border-bottom: 3px double #10b981; padding-bottom: 15px; margin-bottom: 25px; text-align: center;">
+                                <h1 style="font-size: 22px; font-weight: 800; color: #065f46; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">Sistem Seleksi Beasiswa AHP</h1>
+                                <p style="font-size: 11px; color: #4b5563; margin: 5px 0 0 0; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Daftar Hasil Kelulusan Pelamar Mahasiswa</p>
+                            </div>
+
+                            <div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                                <p style="font-size: 11px; color: #4b5563; margin: 0;">Total Pelamar: <strong>${this.students.length} Mahasiswa</strong> | Kuota Penerima: <strong>${this.quota} Mahasiswa</strong></p>
+                                <p style="font-size: 11px; color: #6b7280; font-style: italic; margin: 0;">Dicetak pada: ${new Date().toLocaleString('id-ID')}</p>
+                            </div>
+
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 11px; border: 1px solid #e5e7eb;">
+                                <thead>
+                                    <tr style="background-color: #f3f4f6; text-transform: uppercase; border-bottom: 2px solid #d1d5db;">
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: center; width: 5%;">No</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: left; width: 20%;">Nama / NIM</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: left; width: 15%;">Jurusan</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: center; width: 8%;">IPK</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: right; width: 12%;">Gaji OT</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: center; width: 10%;">Anak</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: left; width: 10%;">Prestasi</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: center; width: 10%;">Skor AHP</th>
+                                        <th style="padding: 10px 6px; font-weight: 700; border: 1px solid #e5e7eb; text-align: center; width: 10%;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${rowsHTML}
+                                </tbody>
+                            </table>
+
+                            <div style="display: flex; justify-content: flex-end; margin-top: 50px; font-size: 11px; color: #4b5563;">
+                                <div style="text-align: center; width: 40%;">
+                                    <p style="margin-bottom: 60px;">Tanda Tangan Panitia,</p>
+                                    <div style="border-top: 1px solid #9ca3af; width: 100%; margin: 0 auto; padding-top: 5px; font-weight: 600;">Panitia Seleksi Beasiswa AHP</div>
+                                </div>
+                            </div>
+                        `;
+
+                        const opt = {
+                            margin: 15,
+                            filename: `daftar_pelamar_beasiswa_${Date.now()}.pdf`,
+                            image: { type: 'jpeg', quality: 0.98 },
+                            html2canvas: { scale: 2, useCORS: true },
+                            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                        };
+
+                        html2pdf().from(printContainer).set(opt).save();
+                        this.showToast('Daftar Mahasiswa berhasil diekspor!', 'success');
+                    } catch (e) {
+                        console.error(e);
+                        this.showToast('Gagal mengekspor daftar ke PDF.', 'error');
+                    }
+                },
+
+                // === Pengelolaan Local Storage (menggantikan integrasi MySQL) ===
+
+                // Menghitung ukuran & jumlah data yang tersimpan di localStorage
+                updateStorageInfo() {
+                    let totalBytes = 0;
+                    Object.values(this.storageKeys).forEach((key) => {
+                        const val = localStorage.getItem(key);
+                        if (val) totalBytes += val.length;
+                    });
+                    this.storageInfo = {
+                        studentsCount: this.students.length,
+                        sizeKB: (totalBytes / 1024).toFixed(2)
+                    };
+                },
+
+                checkStorage() {
+                    if (this.syncStatus === 'Memeriksa...') return;
+                    this.syncStatus = 'Memeriksa...';
+                    setTimeout(() => {
+                        this.updateStorageInfo();
+                        this.syncStatus = 'Tersimpan';
+                        this.showToast('Data tersimpan aman di Local Storage browser ini.', 'success');
+                    }, 400);
+                },
+
+                exportAllData() {
+                    try {
+                        const backup = {
+                            exported_at: new Date().toISOString(),
+                            students: this.students,
+                            comparisons: this.comparisons,
+                            quota: this.quota
+                        };
+                        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `backup_beasiswa_ahp_${Date.now()}.json`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                        this.showToast('Data berhasil diekspor ke file JSON!', 'success');
+                    } catch (err) {
+                        console.error(err);
+                        this.showToast('Gagal mengekspor data.', 'error');
+                    }
+                },
+
+                importAllData(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            if (Array.isArray(data.students)) this.students = data.students;
+                            if (Array.isArray(data.comparisons)) this.comparisons = data.comparisons;
+                            if (data.quota) this.quota = parseInt(data.quota);
+
+                            this.saveStudents();
+                            this.saveComparisons();
+                            this.saveQuota();
+                            this.updateStorageInfo();
+                            this.showToast('Data berhasil diimpor ke Local Storage!', 'success');
+                        } catch (err) {
+                            console.error(err);
+                            this.showToast('File tidak valid atau rusak.', 'error');
+                        }
+                    };
+                    reader.readAsText(file);
+                    event.target.value = '';
+                },
+
+                clearAllData() {
+                    if (confirm('Semua data mahasiswa, perbandingan kriteria, dan kuota di browser ini akan dihapus permanen. Lanjutkan?')) {
+                        localStorage.removeItem(this.storageKeys.students);
+                        localStorage.removeItem(this.storageKeys.comparisons);
+                        localStorage.removeItem(this.storageKeys.quota);
+
+                        this.students = [];
+                        this.comparisons = this.getDefaultComparisons();
+                        this.quota = 3;
+                        this.saveComparisons();
+                        this.saveQuota();
+                        this.updateStorageInfo();
+                        this.showToast('Seluruh data berhasil dihapus dari Local Storage.', 'success');
+                    }
+                },
+
+                // Toast management
+                showToast(msg, type) {
+                    if (type === 'success') {
+                        this.successToast = msg;
+                        setTimeout(() => { this.successToast = ''; }, 3000);
+                    } else {
+                        this.errorToast = msg;
+                        setTimeout(() => { this.errorToast = ''; }, 3000);
+                    }
+                }
+            }));
+        });
+    </script>
+</body>
+
+</html>
